@@ -90,4 +90,20 @@ const flow = computeMonthlyFlow6Months([incTx, dec2025], new Date(2026, 11, 1));
 const decBucket = flow.find((b) => b.monthKey === '2026-12');
 assert.equal(decBucket.income, 50000.1);
 
+// 5. Editing a transaction in-place updates dashboard, totals, and category budget without double-counting
+const origTx = { ...dupTx, id: 'edit-1', amount: 500, type: 'expense', category_id: 'cat-food', date: '2026-12-01' };
+const editedAmountTx = { ...origTx, amount: 800 };
+const afterAmountEdit = deduplicateById([origTx, editedAmountTx]);
+assert.equal(afterAmountEdit.length, 1);
+assert.equal(afterAmountEdit[0].amount, 800);
+assert.equal(computeDashboardSummary(afterAmountEdit, [], 2026, 12).monthlyExpense, 800);
+
+const switchedToIncome = { ...editedAmountTx, type: 'income', category_id: 'cat-sal', trip_id: null, amount: 1200 };
+const afterTypeSwitch = deduplicateById([editedAmountTx, switchedToIncome]);
+assert.equal(afterTypeSwitch.length, 1);
+const switchDash = computeDashboardSummary(afterTypeSwitch, [], 2026, 12);
+assert.equal(switchDash.monthlyIncome, 1200);
+assert.equal(switchDash.monthlyExpense, 0);
+assert.equal(computeBudgetSpendingByCategory(afterTypeSwitch, 2026, 12).get('cat-food') || 0, 0);
+
 console.log('ALL WEB FINANCE MATH TESTS PASSED!');

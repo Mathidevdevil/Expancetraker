@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useFinance } from '@/context/finance-context';
 import { Modal } from './ui/modal';
 import { CategoryIcon } from './category-icon';
@@ -54,14 +54,21 @@ export function QuickAddModal({
   useEffect(() => {
     if (!isOpen) return;
     setFormError('');
+    setIsSubmitting(false);
     if (editingTransaction) {
-      setType(editingTransaction.type);
+      const normalizedType: TransactionType =
+        String(editingTransaction.type).trim().toLowerCase() === 'income' ? 'income' : 'expense';
+      const catsForType = categories.filter((c) => c.type === normalizedType);
+      const validCat = editingTransaction.category_id && catsForType.some((c) => c.id === editingTransaction.category_id)
+        ? editingTransaction.category_id
+        : catsForType[0]?.id || '';
+      setType(normalizedType);
       setAmount(String(editingTransaction.amount));
-      setCategoryId(editingTransaction.category_id || '');
-      setTripId(editingTransaction.trip_id || '');
-      setDate(editingTransaction.date);
+      setCategoryId(validCat);
+      setTripId(normalizedType === 'expense' ? editingTransaction.trip_id || '' : '');
+      setDate(String(editingTransaction.date || getLocalTodayIso()).slice(0, 10));
       setNote(editingTransaction.note || '');
-      setPaymentMethod(editingTransaction.payment_method);
+      setPaymentMethod(editingTransaction.payment_method || 'upi');
     } else {
       setType(initialType);
       setAmount('');
@@ -75,13 +82,15 @@ export function QuickAddModal({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editingTransaction, initialType, isOpen]);
 
-  const filteredCategories = categories.filter((c) => c.type === type);
+  const filteredCategories = useMemo(
+    () => categories.filter((c) => c.type === type),
+    [categories, type]
+  );
 
   // Ensure a valid category is selected for the active type without overwriting an already valid choice
   useEffect(() => {
-    if (!isOpen) return;
-    if (filteredCategories.length === 0) return;
-    const isStillValid = categoryId && filteredCategories.some((c) => c.id === categoryId);
+    if (!isOpen || filteredCategories.length === 0) return;
+    const isStillValid = Boolean(categoryId && filteredCategories.some((c) => c.id === categoryId));
     if (!isStillValid) {
       setCategoryId(filteredCategories[0].id);
     }

@@ -28,8 +28,8 @@ android {
         applicationId = "com.spendwise.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 15
-        versionName = "1.2.1"
+        versionCode = 16
+        versionName = "1.2.2"
 
         val supabaseUrl = configProp("SUPABASE_URL").replace("\"", "\\\"")
         val supabaseAnonKey = configProp("SUPABASE_ANON_KEY").replace("\"", "\\\"")

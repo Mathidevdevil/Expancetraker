@@ -816,13 +816,43 @@ class FinanceRepository @Inject constructor(
     suspend fun updateTransaction(transaction: TransactionEntity) {
         val currentUserId = getEffectiveUserId()
         val canonicalCatId = resolveCanonicalCategoryId(transaction.categoryId)
+        val normalizedType = if (transaction.type.trim().equals("income", ignoreCase = true)) "income" else "expense"
+        val normalizedDate = transaction.date.trim().take(10).ifBlank { todayIsoDate() }
         val cleanTx = transaction.copy(
-            userId = if (transaction.userId.isBlank() || transaction.userId == "default-user") currentUserId else transaction.userId,
+            userId = if (
+                transaction.userId.isBlank() ||
+                transaction.userId == "default-user" ||
+                transaction.userId == "user@spendwise.app"
+            ) currentUserId else transaction.userId,
+            type = normalizedType,
+            date = normalizedDate,
+            tripId = if (normalizedType == "income") null else transaction.tripId,
             categoryId = canonicalCatId,
             createdAt = transaction.createdAt.ifBlank { nowIsoUtc() }
         )
         val updated = cleanTx.copy(syncStatus = SyncStatus.PENDING_UPDATE)
         transactionDao.insertOrUpdate(updated)
+
+        // Keep any linked loan payment in sync when an EMI transaction is edited
+        val linkedPayment = loanPaymentDao.getPaymentByLinkedTransactionId(updated.id)
+        if (linkedPayment != null) {
+            val updatedPaise = Math.round(updated.amount * 100.0).coerceAtLeast(1L)
+            val syncedPayment = linkedPayment.copy(
+                amountPaise = updatedPaise,
+                date = updated.date,
+                syncStatus = SyncStatus.PENDING_UPDATE
+            )
+            loanPaymentDao.insertOrUpdate(syncedPayment)
+            if (supabaseProvider.isConfigured && syncedPayment.userId != "demo-user") {
+                withContext(Dispatchers.IO) {
+                    runCatching {
+                        supabaseProvider.getClient().from("loan_payments").upsert(syncedPayment)
+                        loanPaymentDao.insertOrUpdate(syncedPayment.copy(syncStatus = SyncStatus.SYNCED))
+                    }
+                }
+            }
+        }
+
         if (supabaseProvider.isConfigured && updated.userId != "demo-user") {
             withContext(Dispatchers.IO) {
                 try {
@@ -899,17 +929,20 @@ class FinanceRepository @Inject constructor(
         amount: Double,
         existingId: String? = null
     ) {
+        if (month !in 1..12 || year !in 2000..2100 || !amount.isFinite() || amount < 0.0) return
         val currentUserId = getEffectiveUserId()
         val canonicalCatId = resolveCanonicalCategoryId(categoryId) ?: categoryId
+        val existingRow = budgetDao.getBudgetForCategoryAndPeriod(canonicalCatId, month, year)
+        val resolvedId = existingId ?: existingRow?.id ?: UUID.randomUUID().toString()
         val budget = BudgetEntity(
-            id = existingId ?: UUID.randomUUID().toString(),
+            id = resolvedId,
             userId = currentUserId,
             categoryId = canonicalCatId,
             month = month,
             year = year,
             amount = amount,
-            createdAt = nowIsoUtc(),
-            syncStatus = if (existingId != null) SyncStatus.PENDING_UPDATE else SyncStatus.PENDING_INSERT
+            createdAt = existingRow?.createdAt?.takeIf { it.isNotBlank() } ?: nowIsoUtc(),
+            syncStatus = if (existingId != null || existingRow != null) SyncStatus.PENDING_UPDATE else SyncStatus.PENDING_INSERT
         )
         budgetDao.insertOrUpdate(budget)
 

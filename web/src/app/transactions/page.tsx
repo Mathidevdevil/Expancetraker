@@ -271,20 +271,27 @@ export default function TransactionsPage() {
                           {formatCurrency(tx.amount, currency.symbol)}
                         </div>
 
-                        <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                        <div className="flex items-center gap-1 opacity-100">
                           <button
-                            onClick={() => setEditingTransaction(tx)}
-                            className="p-1.5 rounded-lg text-muted-foreground hover:bg-secondary hover:text-foreground transition-colors"
+                            type="button"
+                            onClick={() => {
+                              setIsAddOpen(false);
+                              setEditingTransaction(tx);
+                            }}
+                            aria-label="Edit transaction"
+                            className="p-2 rounded-xl text-muted-foreground hover:bg-secondary hover:text-foreground transition-colors"
                             title="Edit"
                           >
-                            <Edit2 className="w-3.5 h-3.5" />
+                            <Edit2 className="w-4 h-4" />
                           </button>
                           <button
+                            type="button"
                             onClick={() => deleteTransaction(tx.id)}
-                            className="p-1.5 rounded-lg text-muted-foreground hover:bg-rose-500/10 hover:text-rose-500 transition-colors"
+                            aria-label="Delete transaction"
+                            className="p-2 rounded-xl text-muted-foreground hover:bg-rose-500/10 hover:text-rose-500 transition-colors"
                             title="Delete"
                           >
-                            <Trash2 className="w-3.5 h-3.5" />
+                            <Trash2 className="w-4 h-4" />
                           </button>
                         </div>
                       </div>
@@ -297,8 +304,9 @@ export default function TransactionsPage() {
         )}
       </div>
 
-      {/* Quick Add Modal */}
+      {/* Quick Add / Edit Modal */}
       <QuickAddModal
+        key={editingTransaction?.id || (isAddOpen ? 'new' : 'closed')}
         isOpen={isAddOpen || Boolean(editingTransaction)}
         onClose={() => {
           setIsAddOpen(false);

@@ -307,30 +307,32 @@ fun TransactionsScreen(
 
         // Edit Transaction Bottom Sheet
         editingTransaction?.let { item ->
-            QuickAddBottomSheet(
-                onDismiss = { editingTransaction = null },
-                categories = state.categories,
-                trips = state.trips,
-                currencySymbol = state.currencySymbol,
-                isDark = isDark,
-                initialTransaction = item.transaction,
-                onAddCategory = { name, type, icon, color ->
-                    viewModel.addCategory(name, type, icon, color)
-                },
-                onSave = { amount, categoryId, tripId, paymentMethod, note, date, type ->
-                    val updated = item.transaction.copy(
-                        amount = amount,
-                        categoryId = categoryId,
-                        tripId = tripId,
-                        paymentMethod = paymentMethod,
-                        note = note,
-                        date = date,
-                        type = type
-                    )
-                    viewModel.updateTransaction(updated)
-                    editingTransaction = null
-                }
-            )
+            key(item.transaction.id) {
+                QuickAddBottomSheet(
+                    onDismiss = { editingTransaction = null },
+                    categories = state.categories,
+                    trips = state.trips,
+                    currencySymbol = state.currencySymbol,
+                    isDark = isDark,
+                    initialTransaction = item.transaction,
+                    onAddCategory = { name, type, icon, color ->
+                        viewModel.addCategory(name, type, icon, color)
+                    },
+                    onSave = { amount, categoryId, tripId, paymentMethod, note, date, type ->
+                        val updated = item.transaction.copy(
+                            amount = amount,
+                            categoryId = categoryId,
+                            tripId = tripId,
+                            paymentMethod = paymentMethod,
+                            note = note,
+                            date = date,
+                            type = type
+                        )
+                        viewModel.updateTransaction(updated)
+                        editingTransaction = null
+                    }
+                )
+            }
         }
 
         // Delete Confirmation Dialog
@@ -411,7 +413,7 @@ fun TransactionRowItem(
     onEdit: () -> Unit,
     onDelete: () -> Unit
 ) {
-    val isIncome = item.transaction.type == "income"
+    val isIncome = item.transaction.type.trim().equals("income", ignoreCase = true)
     val dismissState = rememberSwipeToDismissBoxState(
         confirmValueChange = { value ->
             if (value == SwipeToDismissBoxValue.EndToStart) {
@@ -508,7 +510,7 @@ fun TransactionRowItem(
 
                     IconButton(
                         onClick = onEdit,
-                        modifier = Modifier.size(32.dp)
+                        modifier = Modifier.size(44.dp)
                     ) {
                         Icon(
                             Icons.Default.Edit,
@@ -520,7 +522,7 @@ fun TransactionRowItem(
 
                     IconButton(
                         onClick = onDelete,
-                        modifier = Modifier.size(32.dp)
+                        modifier = Modifier.size(44.dp)
                     ) {
                         Icon(
                             Icons.Default.DeleteOutline,

@@ -93,6 +93,9 @@ interface BudgetDao {
     @Query("SELECT * FROM budgets WHERE syncStatus != 'PENDING_DELETE'")
     fun getAllBudgets(): Flow<List<BudgetEntity>>
 
+    @Query("SELECT * FROM budgets WHERE categoryId = :categoryId AND month = :month AND year = :year AND syncStatus != 'PENDING_DELETE' LIMIT 1")
+    suspend fun getBudgetForCategoryAndPeriod(categoryId: String, month: Int, year: Int): BudgetEntity?
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertOrUpdate(budget: BudgetEntity)
 

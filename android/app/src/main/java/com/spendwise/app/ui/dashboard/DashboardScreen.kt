@@ -29,9 +29,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.spendwise.app.data.model.TransactionWithDetails
 import com.spendwise.app.loans.LoanCalculator
 import com.spendwise.app.ui.components.CategoryIconView
 import com.spendwise.app.ui.components.EditProfileDialog
+import com.spendwise.app.ui.components.QuickAddBottomSheet
 import com.spendwise.app.ui.components.glass.GlassCard
 import com.spendwise.app.ui.components.glass.GlassIconButton
 import com.spendwise.app.ui.components.glass.GlassRow
@@ -54,6 +56,7 @@ fun DashboardScreen(
     val state by viewModel.uiState.collectAsState()
     val haptic = LocalHapticFeedback.current
     var isEditProfileDialogOpen by remember { mutableStateOf(false) }
+    var editingTransaction by remember { mutableStateOf<TransactionWithDetails?>(null) }
 
     // Time-based greeting
     val greeting = remember {
@@ -708,10 +711,10 @@ fun DashboardScreen(
                 }
 
                 items(txs, key = { it.transaction.id }) { item ->
-                    val isIncome = item.transaction.type == "income"
+                    val isIncome = item.transaction.type.trim().equals("income", ignoreCase = true)
                     GlassRow(
                         isDark = isDark,
-                        onClick = onNavigateToTransactions,
+                        onClick = { editingTransaction = item },
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(
@@ -745,20 +748,60 @@ fun DashboardScreen(
                                 )
                             }
 
-                            Text(
-                                text = if (isIncome) {
-                                    CurrencyFormatter.formatWithSign(item.transaction.amount, state.currencySymbol)
-                                } else {
-                                    "-${CurrencyFormatter.format(item.transaction.amount, state.currencySymbol)}"
-                                },
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = if (isIncome) IncomeEmerald else if (isDark) TextPrimaryDark else TextPrimaryLight
-                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text(
+                                    text = if (isIncome) {
+                                        CurrencyFormatter.formatWithSign(item.transaction.amount, state.currencySymbol)
+                                    } else {
+                                        "-${CurrencyFormatter.format(item.transaction.amount, state.currencySymbol)}"
+                                    },
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (isIncome) IncomeEmerald else if (isDark) TextPrimaryDark else TextPrimaryLight
+                                )
+                                Icon(
+                                    imageVector = Icons.Default.Edit,
+                                    contentDescription = "Edit Transaction",
+                                    tint = (if (isDark) TextMutedDark else TextMutedLight).copy(alpha = 0.65f),
+                                    modifier = Modifier.size(15.dp)
+                                )
+                            }
                         }
                     }
                 }
             }
+        }
+    }
+
+    editingTransaction?.let { item ->
+        key(item.transaction.id) {
+            QuickAddBottomSheet(
+                onDismiss = { editingTransaction = null },
+                categories = state.categories,
+                trips = state.activeTrips,
+                currencySymbol = state.currencySymbol,
+                isDark = isDark,
+                initialTransaction = item.transaction,
+                onAddCategory = { name, type, icon, color ->
+                    viewModel.addCategory(name, type, icon, color)
+                },
+                onSave = { amount, categoryId, tripId, paymentMethod, note, date, type ->
+                    val updated = item.transaction.copy(
+                        amount = amount,
+                        categoryId = categoryId,
+                        tripId = tripId,
+                        paymentMethod = paymentMethod,
+                        note = note,
+                        date = date,
+                        type = type
+                    )
+                    viewModel.updateTransaction(updated)
+                    editingTransaction = null
+                }
+            )
         }
     }
 

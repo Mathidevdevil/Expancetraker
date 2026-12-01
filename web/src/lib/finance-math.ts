@@ -207,12 +207,13 @@ export function computeBudgetSpendingByCategory(
   const paiseMap = new Map<string, number>();
 
   for (const tx of uniqueTxs) {
-    if (normalizeTransactionType(tx.type) !== 'expense' || !tx.category_id) continue;
+    const resolvedCatId = tx.category?.id || tx.category_id;
+    if (normalizeTransactionType(tx.type) !== 'expense' || !resolvedCatId) continue;
     const paise = toPaise(Number(tx.amount));
     if (paise <= 0) continue;
     const parts = parseIsoDateParts(tx.date);
     if (parts && parts.year === targetYear && parts.month === targetMonth) {
-      paiseMap.set(tx.category_id, (paiseMap.get(tx.category_id) || 0) + paise);
+      paiseMap.set(resolvedCatId, (paiseMap.get(resolvedCatId) || 0) + paise);
     }
   }
 

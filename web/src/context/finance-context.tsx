@@ -534,12 +534,95 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
   };
 
   const updateTransaction = async (id: string, partial: Partial<Transaction>) => {
-    setTransactions((prev) => prev.map((t) => (t.id === id ? { ...t, ...partial, updated_at: new Date().toISOString() } : t)));
+    const targetUserId = user?.id || (userProfile?.email && userProfile.email !== '' ? userProfile.email : 'user@spendwise.app');
+    const resolvedCategoryId =
+      partial.category_id !== undefined
+        ? await resolveValidCategoryId(partial.category_id, targetUserId)
+        : undefined;
 
-    if (isSupabaseLive) {
+    const cleanUpdates: Partial<Transaction> = {};
+    if (partial.type !== undefined) cleanUpdates.type = partial.type;
+    if (partial.amount !== undefined) cleanUpdates.amount = partial.amount;
+    if (resolvedCategoryId !== undefined) cleanUpdates.category_id = resolvedCategoryId;
+    if (partial.trip_id !== undefined) cleanUpdates.trip_id = partial.trip_id || null;
+    if (partial.date !== undefined) cleanUpdates.date = partial.date.slice(0, 10);
+    if (partial.note !== undefined) cleanUpdates.note = partial.note;
+    if (partial.payment_method !== undefined) cleanUpdates.payment_method = partial.payment_method;
+
+    let updatedRowSnapshot: Transaction | null = null;
+    setTransactions((prev) =>
+      deduplicateById(
+        prev.map((t) => {
+          if (t.id !== id) return t;
+          const next = { ...t, ...cleanUpdates, updated_at: new Date().toISOString() };
+          updatedRowSnapshot = next;
+          return next;
+        })
+      )
+    );
+
+    // Keep linked loan payment in sync if user edits amount or date on an EMI transaction
+    const linkedPayment = loanPayments.find((lp) => lp.linked_transaction_id === id);
+    if (linkedPayment && (cleanUpdates.amount !== undefined || cleanUpdates.date !== undefined)) {
+      const nextPaise =
+        cleanUpdates.amount !== undefined
+          ? Math.max(1, Math.round(cleanUpdates.amount * 100))
+          : linkedPayment.amount_paise;
+      const nextDate = cleanUpdates.date ?? linkedPayment.date;
+      setLoanPayments((prev) =>
+        prev.map((lp) =>
+          lp.id === linkedPayment.id ? { ...lp, amount_paise: nextPaise, date: nextDate } : lp
+        )
+      );
+      if (isSupabaseLive && targetUserId !== 'demo-user') {
+        try {
+          await supabase
+            .from('loan_payments')
+            .update({ amount_paise: nextPaise, date: nextDate })
+            .eq('id', linkedPayment.id);
+        } catch (err) {
+          console.warn('Error updating linked loan payment:', err);
+        }
+      }
+    }
+
+    if (isSupabaseLive && targetUserId !== 'demo-user') {
       try {
-        const { error } = await supabase.from('transactions').update(partial).eq('id', id);
+        const { data, error } = await supabase
+          .from('transactions')
+          .update(cleanUpdates)
+          .eq('id', id)
+          .select()
+          .maybeSingle();
         if (error) throw error;
+        if (data) {
+          setTransactions((prev) =>
+            deduplicateById(prev.map((t) => (t.id === id ? (data as Transaction) : t)))
+          );
+        } else if (updatedRowSnapshot) {
+          // If the row only existed locally prior to sign-in, upsert it cleanly under the active ID
+          const snapshot = updatedRowSnapshot as Transaction;
+          const { data: upserted } = await supabase
+            .from('transactions')
+            .upsert({
+              id: snapshot.id,
+              user_id: targetUserId,
+              category_id: snapshot.category_id || null,
+              trip_id: snapshot.trip_id || null,
+              type: snapshot.type,
+              amount: snapshot.amount,
+              date: snapshot.date.slice(0, 10),
+              note: snapshot.note || null,
+              payment_method: snapshot.payment_method,
+            })
+            .select()
+            .maybeSingle();
+          if (upserted) {
+            setTransactions((prev) =>
+              deduplicateById(prev.map((t) => (t.id === id ? (upserted as Transaction) : t)))
+            );
+          }
+        }
       } catch (err) {
         console.error('Error updating transaction in Supabase', err);
       }
@@ -654,41 +737,70 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
 
   // 7. Budget Actions
   const setCategoryBudget = async (categoryId: string, month: number, year: number, amount: number) => {
-    const existingIndex = budgets.findIndex(
-      (b) => b.category_id === categoryId && b.month === month && b.year === year
-    );
-
-    if (existingIndex >= 0) {
-      const updated = [...budgets];
-      updated[existingIndex] = { ...updated[existingIndex], amount };
-      setBudgets(updated);
-    } else {
-      const newBudget: Budget = {
-        id: `budget-${Date.now()}`,
-        user_id: user?.id || 'demo-user',
-        category_id: categoryId,
-        month,
-        year,
-        amount,
-        created_at: new Date().toISOString(),
-      };
-      setBudgets((prev) => [...prev, newBudget]);
+    if (!categoryId || month < 1 || month > 12 || year < 2000 || year > 2100 || !Number.isFinite(amount) || amount < 0) {
+      return;
     }
 
-    if (isSupabaseLive) {
+    const targetUserId = user?.id || (userProfile?.email && userProfile.email !== '' ? userProfile.email : 'user@spendwise.app');
+    const resolvedCategoryId = (await resolveValidCategoryId(categoryId, targetUserId)) || categoryId;
+
+    const existing = budgets.find(
+      (b) => b.category_id === resolvedCategoryId && b.month === month && b.year === year
+    );
+    const budgetId =
+      existing?.id && !existing.id.startsWith('budget-')
+        ? existing.id
+        : typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+        ? crypto.randomUUID()
+        : `budget-${Date.now()}-${Math.random().toString(36).substring(2, 8)}`;
+
+    const optimisticBudget: Budget = {
+      id: budgetId,
+      user_id: existing?.user_id || targetUserId,
+      category_id: resolvedCategoryId,
+      month,
+      year,
+      amount,
+      created_at: existing?.created_at || new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    };
+
+    setBudgets((prev) => {
+      const filtered = prev.filter(
+        (b) => !(b.category_id === resolvedCategoryId && b.month === month && b.year === year)
+      );
+      return deduplicateById([...filtered, optimisticBudget]);
+    });
+
+    if (isSupabaseLive && targetUserId !== 'demo-user') {
       try {
-        const targetUserId = user?.id || userProfile?.email || 'user@spendwise.app';
-        const { error } = await supabase.from('budgets').upsert(
-          {
-            user_id: targetUserId,
-            category_id: categoryId,
-            month,
-            year,
-            amount,
-          },
-          { onConflict: 'user_id,category_id,month,year' }
-        );
+        const { data, error } = await supabase
+          .from('budgets')
+          .upsert(
+            {
+              id: budgetId,
+              user_id: targetUserId,
+              category_id: resolvedCategoryId,
+              month,
+              year,
+              amount,
+            },
+            { onConflict: 'user_id,category_id,month,year' }
+          )
+          .select()
+          .single();
         if (error) throw error;
+        if (data) {
+          const saved = data as Budget;
+          setBudgets((prev) => {
+            const filtered = prev.filter(
+              (b) =>
+                b.id !== budgetId &&
+                !(b.category_id === saved.category_id && b.month === saved.month && b.year === saved.year)
+            );
+            return deduplicateById([...filtered, saved]);
+          });
+        }
       } catch (err) {
         console.error('Error upserting budget in Supabase', err);
       }

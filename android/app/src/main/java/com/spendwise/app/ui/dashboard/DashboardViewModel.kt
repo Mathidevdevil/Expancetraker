@@ -95,8 +95,16 @@ class DashboardViewModel @Inject constructor(
                 repository.getBudgetsForMonth(currentMonth, currentYear),
                 repository.userProfile
             ) { txs, cats, trips, budgets, profile ->
+                val resolvedTxs = txs.map { item ->
+                    val resolvedCatId = item.category?.id ?: item.transaction.categoryId
+                    if (resolvedCatId != item.transaction.categoryId) {
+                        item.transaction.copy(categoryId = resolvedCatId)
+                    } else {
+                        item.transaction
+                    }
+                }
                 val dashMath = FinanceCalculator.computeDashboardSummary(
-                    transactions = txs.map { it.transaction },
+                    transactions = resolvedTxs,
                     targetYear = currentYear,
                     targetMonth = currentMonth
                 )
@@ -254,6 +262,12 @@ class DashboardViewModel @Inject constructor(
     ) {
         viewModelScope.launch {
             repository.quickAddExpense(amount, categoryId, tripId, paymentMethod, note, date = date, type = type)
+        }
+    }
+
+    fun updateTransaction(transaction: TransactionEntity) {
+        viewModelScope.launch {
+            repository.updateTransaction(transaction)
         }
     }
 

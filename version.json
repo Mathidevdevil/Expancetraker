@@ -1,7 +1,7 @@
 {
-  "version_code": 15,
-  "version_name": "1.2.1",
-  "apk_url": "https://raw.githubusercontent.com/Mathidevdevil/Expancetraker/main/release/spendwise-v1.2.1.apk",
-  "changelog": "• Fixed double-counting on Web Realtime inserts & rapid double-tap saves on Android and Web\n• Exact integer-paise income, expense, net balance, budget, trip, and 6-month chart calculations across all screens\n• Fixed timezone date shift & cross-year month collision in Analytics 6-month cashflow history\n• Improved Android–Supabase sync reconciliation so remote deletions & offline deletes stay consistent",
+  "version_code": 16,
+  "version_name": "1.2.2",
+  "apk_url": "https://raw.githubusercontent.com/Mathidevdevil/Expancetraker/main/release/spendwise-v1.2.2.apk",
+  "changelog": "• Fixed category budgets creation, period deduplication, and inline editing across Web and Android\n• Fixed editing Income & Expense transactions in place without creating duplicates or stale form values\n• Edit recent transactions directly from the Overview card on both Web and Android\n• Improved touch targets, cloud RLS migration on local edits, and loan payment synchronization",
   "is_mandatory": false
 }

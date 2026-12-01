@@ -15,6 +15,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Trash2,
+  Edit2,
 } from 'lucide-react';
 
 export default function BudgetsPage() {
@@ -25,8 +26,10 @@ export default function BudgetsPage() {
   const selectedYear = currentDate.getFullYear();
 
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [editingBudgetId, setEditingBudgetId] = useState<string | null>(null);
   const [selectedCatId, setSelectedCatId] = useState('');
   const [budgetAmount, setBudgetAmount] = useState('');
+  const [isSaving, setIsSaving] = useState(false);
 
   // Calculate spending per category for selected month/year
   const budgetStats = useMemo(() => {
@@ -83,13 +86,35 @@ export default function BudgetsPage() {
 
   const handleSaveBudget = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSaving) return;
     const amount = parseFloat(budgetAmount);
-    if (!selectedCatId || !amount || amount <= 0) return;
+    if (!selectedCatId || !Number.isFinite(amount) || amount <= 0) return;
 
-    await setCategoryBudget(selectedCatId, amount, selectedMonth, selectedYear);
-    setIsModalOpen(false);
-    setSelectedCatId('');
+    setIsSaving(true);
+    try {
+      await setCategoryBudget(selectedCatId, selectedMonth, selectedYear, amount);
+      setIsModalOpen(false);
+      setEditingBudgetId(null);
+      setSelectedCatId('');
+      setBudgetAmount('');
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const openAddModal = () => {
+    setEditingBudgetId(null);
+    setSelectedCatId(availableCategories[0]?.id || '');
     setBudgetAmount('');
+    setIsModalOpen(true);
+  };
+
+  const openEditModal = (item: (typeof budgetStats.items)[number]) => {
+    if (!item.category) return;
+    setEditingBudgetId(item.id);
+    setSelectedCatId(item.category.id);
+    setBudgetAmount(String(item.budget));
+    setIsModalOpen(true);
   };
 
   const monthName = currentDate.toLocaleString('default', { month: 'long', year: 'numeric' });
@@ -141,7 +166,7 @@ export default function BudgetsPage() {
           </div>
 
           <button
-            onClick={() => setIsModalOpen(true)}
+            onClick={openAddModal}
             className="px-4 py-2.5 rounded-2xl bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-semibold flex items-center gap-2 shadow-sm transition-opacity"
           >
             <Plus className="w-4 h-4 stroke-[2.5]" />
@@ -221,6 +246,13 @@ export default function BudgetsPage() {
                       </span>
                     )}
                     <button
+                      onClick={() => openEditModal(item)}
+                      className="p-1.5 rounded-lg text-muted-foreground hover:bg-primary/10 hover:text-primary transition-colors"
+                      title="Edit Budget"
+                    >
+                      <Edit2 className="w-4 h-4" />
+                    </button>
+                    <button
                       onClick={() => deleteBudget(item.id)}
                       className="p-1.5 rounded-lg text-muted-foreground hover:bg-rose-500/10 hover:text-rose-500 transition-colors"
                       title="Delete Budget"
@@ -252,11 +284,14 @@ export default function BudgetsPage() {
         )}
       </div>
 
-      {/* Set Budget Modal */}
+      {/* Set / Edit Budget Modal */}
       <Modal
         isOpen={isModalOpen}
-        onClose={() => setIsModalOpen(false)}
-        title="Set Category Budget Target"
+        onClose={() => {
+          setIsModalOpen(false);
+          setEditingBudgetId(null);
+        }}
+        title={editingBudgetId ? 'Edit Category Budget Target' : 'Set Category Budget Target'}
       >
         <form onSubmit={handleSaveBudget} className="space-y-4">
           <div className="space-y-1.5">
@@ -266,11 +301,15 @@ export default function BudgetsPage() {
             <select
               value={selectedCatId}
               onChange={(e) => setSelectedCatId(e.target.value)}
+              disabled={Boolean(editingBudgetId)}
               required
-              className="w-full px-3.5 py-2.5 text-sm bg-secondary/60 border border-border rounded-xl focus:ring-1 focus:ring-primary focus:outline-none text-foreground"
+              className="w-full px-3.5 py-2.5 text-sm bg-secondary/60 border border-border rounded-xl focus:ring-1 focus:ring-primary focus:outline-none text-foreground disabled:opacity-70"
             >
               <option value="">Select an expense category...</option>
-              {availableCategories.map((c) => (
+              {(editingBudgetId
+                ? categories.filter((c) => c.id === selectedCatId)
+                : availableCategories
+              ).map((c) => (
                 <option key={c.id} value={c.id} className="bg-card text-foreground">
                   {c.name}
                 </option>

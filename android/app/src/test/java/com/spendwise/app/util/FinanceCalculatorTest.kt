@@ -79,4 +79,37 @@ class FinanceCalculatorTest {
         assertEquals(0.3, tripSpent, 0.0001)
         assertEquals(999.7, dash.totalBalance, 0.0001)
     }
+
+    @Test
+    fun editingTransactionReplacesValuesWithoutDoubleCounting() {
+        val original = TransactionEntity(
+            id = "tx-edit-1",
+            userId = "u1",
+            categoryId = "cat-food",
+            tripId = "tr-1",
+            type = "expense",
+            amount = 500.0,
+            date = "2026-12-01"
+        )
+        // Step 1: edit amount & category in-place
+        val updatedExpense = original.copy(amount = 800.0, categoryId = "cat-shopping")
+        val afterAmountEdit = listOf(updatedExpense)
+        val dash1 = FinanceCalculator.computeDashboardSummary(afterAmountEdit, 2026, 12)
+        val budgets1 = FinanceCalculator.computeBudgetSpentByCategory(afterAmountEdit, 2026, 12)
+        assertEquals(800.0, dash1.monthlyExpense, 0.001)
+        assertEquals(0.0, dash1.monthlyIncome, 0.001)
+        assertEquals(0.0, budgets1["cat-food"] ?: 0.0, 0.001)
+        assertEquals(800.0, budgets1["cat-shopping"] ?: 0.0, 0.001)
+
+        // Step 2: switch type from expense to income and clear tripId
+        val switchedToIncome = updatedExpense.copy(type = "income", categoryId = "cat-salary", tripId = null, amount = 1200.0)
+        val afterSwitch = listOf(switchedToIncome)
+        val dash2 = FinanceCalculator.computeDashboardSummary(afterSwitch, 2026, 12)
+        val budgets2 = FinanceCalculator.computeBudgetSpentByCategory(afterSwitch, 2026, 12)
+        assertEquals(1200.0, dash2.monthlyIncome, 0.001)
+        assertEquals(0.0, dash2.monthlyExpense, 0.001)
+        assertEquals(1200.0, dash2.totalBalance, 0.001)
+        assertEquals(0.0, budgets2["cat-shopping"] ?: 0.0, 0.001)
+        assertEquals(0.0, FinanceCalculator.computeTripSpent(afterSwitch, "tr-1"), 0.001)
+    }
 }

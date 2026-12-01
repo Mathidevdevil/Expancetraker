@@ -10,6 +10,7 @@ import { CategoryIcon } from '@/components/category-icon';
 import { EditProfileModal } from '@/components/edit-profile-modal';
 import { QuickAddModal } from '@/components/quick-add-modal';
 import { VoiceEntryModal, VoiceMicTrigger } from '@/components/voice-entry-modal';
+import type { Transaction } from '@/types/database';
 import {
   TrendingUp,
   TrendingDown,
@@ -22,6 +23,7 @@ import {
   Wallet,
   Landmark,
   ChevronRight,
+  Edit2,
 } from 'lucide-react';
 
 export default function DashboardPage() {
@@ -29,6 +31,7 @@ export default function DashboardPage() {
   const [isEditProfileOpen, setIsEditProfileOpen] = useState(false);
   const [isVoiceOpen, setIsVoiceOpen] = useState(false);
   const [isManualQuickAddOpen, setIsManualQuickAddOpen] = useState(false);
+  const [editingTx, setEditingTx] = useState<Transaction | null>(null);
 
   const currentDate = new Date();
   const currentMonth = currentDate.getMonth() + 1;
@@ -421,7 +424,20 @@ export default function DashboardPage() {
                     return (
                       <div
                         key={tx.id}
-                        className="p-3.5 rounded-2xl bg-secondary/30 hover:bg-secondary/60 transition-colors flex items-center justify-between border border-border/40"
+                        onClick={() => {
+                          setIsManualQuickAddOpen(false);
+                          setEditingTx(tx);
+                        }}
+                        role="button"
+                        tabIndex={0}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            setIsManualQuickAddOpen(false);
+                            setEditingTx(tx);
+                          }
+                        }}
+                        className="p-3.5 rounded-2xl bg-secondary/30 hover:bg-secondary/60 transition-colors flex items-center justify-between border border-border/40 cursor-pointer"
                       >
                         <div className="flex items-center gap-3.5">
                           <CategoryIcon
@@ -439,13 +455,16 @@ export default function DashboardPage() {
                           </div>
                         </div>
 
-                        <div
-                          className={`text-sm font-bold tabular-nums ${
-                            isIncome ? 'text-emerald-500' : 'text-foreground'
-                          }`}
-                        >
-                          {isIncome ? '+' : '-'}
-                          {formatCurrency(tx.amount, currency.symbol)}
+                        <div className="flex items-center gap-2.5">
+                          <div
+                            className={`text-sm font-bold tabular-nums ${
+                              isIncome ? 'text-emerald-500' : 'text-foreground'
+                            }`}
+                          >
+                            {isIncome ? '+' : '-'}
+                            {formatCurrency(tx.amount, currency.symbol)}
+                          </div>
+                          <Edit2 className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
                         </div>
                       </div>
                     );
@@ -469,8 +488,13 @@ export default function DashboardPage() {
       />
 
       <QuickAddModal
-        isOpen={isManualQuickAddOpen}
-        onClose={() => setIsManualQuickAddOpen(false)}
+        key={editingTx?.id || (isManualQuickAddOpen ? 'new' : 'closed')}
+        isOpen={isManualQuickAddOpen || Boolean(editingTx)}
+        onClose={() => {
+          setIsManualQuickAddOpen(false);
+          setEditingTx(null);
+        }}
+        editingTransaction={editingTx}
       />
     </div>
   );

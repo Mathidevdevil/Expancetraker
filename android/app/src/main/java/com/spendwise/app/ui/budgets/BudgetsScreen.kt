@@ -7,8 +7,10 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -77,14 +79,23 @@ class BudgetsViewModel @Inject constructor(
     ) { budgets, categories, txs ->
         val catMap = categories.associateBy { it.id }
 
-        // Compute expense in this month via shared exact paise engine
+        // Compute expense in this month via shared exact paise engine using resolved canonical category IDs
+        val resolvedTxs = txs.map { item ->
+            val resolvedCatId = item.category?.id ?: item.transaction.categoryId
+            if (resolvedCatId != item.transaction.categoryId) {
+                item.transaction.copy(categoryId = resolvedCatId)
+            } else {
+                item.transaction
+            }
+        }
         val spentMap = FinanceCalculator.computeBudgetSpentByCategory(
-            transactions = txs.map { it.transaction },
+            transactions = resolvedTxs,
             targetYear = currentYear,
             targetMonth = currentMonth
         )
 
-        val budgetItems = budgets.map { b ->
+        val uniqueBudgets = budgets.distinctBy { "${it.categoryId}|${it.month}|${it.year}" }
+        val budgetItems = uniqueBudgets.map { b ->
             val spent = spentMap[b.categoryId] ?: 0.0
             val percent = if (b.amount > 0.0) (((spent / b.amount) * 100.0).toFloat()).coerceAtLeast(0f) else 0f
             BudgetItemUi(
@@ -97,11 +108,11 @@ class BudgetsViewModel @Inject constructor(
             )
         }
 
-        val tBudget = budgets.sumOf { it.amount }
+        val tBudget = uniqueBudgets.sumOf { it.amount }
         val tSpent = budgetItems.sumOf { it.spent }
         val mName = calendar.getDisplayName(Calendar.MONTH, Calendar.LONG, Locale.getDefault()) ?: ""
 
-        val budgetedCatIds = budgets.map { it.categoryId }.toSet()
+        val budgetedCatIds = uniqueBudgets.map { it.categoryId }.toSet()
         val availCats = categories.filter { it.type == "expense" && !budgetedCatIds.contains(it.id) }
 
         BudgetsUiState(
@@ -617,15 +628,19 @@ fun EditBudgetDialog(
             }
         },
         confirmButton = {
+            var isUpdating by remember { mutableStateOf(false) }
             GlassGradientButton(
                 text = "Update Target",
+                isDark = isDark,
                 onClick = {
+                    if (isUpdating) return@GlassGradientButton
                     val amt = amountText.toDoubleOrNull()
                     if (amt != null && amt > 0) {
+                        isUpdating = true
                         onSave(amt)
                     }
                 },
-                enabled = (amountText.toDoubleOrNull() ?: 0.0) > 0,
+                enabled = !isUpdating && (amountText.toDoubleOrNull() ?: 0.0) > 0,
                 modifier = Modifier.fillMaxWidth()
             )
         },
@@ -671,8 +686,10 @@ fun AddBudgetDialog(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .heightIn(max = 380.dp)
+                    .verticalScroll(rememberScrollState())
                     .padding(vertical = 4.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 if (availableCategories.isEmpty()) {
                     Text(
@@ -686,7 +703,13 @@ fun AddBudgetDialog(
                         fontWeight = FontWeight.Bold,
                         color = if (isDark) TextMutedDark else TextMutedLight
                     )
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 200.dp)
+                            .verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
                         availableCategories.forEach { cat ->
                             Row(
                                 modifier = Modifier
@@ -718,6 +741,7 @@ fun AddBudgetDialog(
                         onValueChange = { amountText = it },
                         label = { Text("Budget Limit ($currencySymbol)") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true,
                         shape = RoundedCornerShape(16.dp),
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedContainerColor = if (isDark) Color(0x1AFFFFFF) else Color(0x73FFFFFF),
@@ -733,15 +757,19 @@ fun AddBudgetDialog(
             }
         },
         confirmButton = {
+            var isSavingNew by remember { mutableStateOf(false) }
             GlassGradientButton(
                 text = "Save Target",
+                isDark = isDark,
                 onClick = {
+                    if (isSavingNew) return@GlassGradientButton
                     val amt = amountText.toDoubleOrNull()
                     if (amt != null && amt > 0 && selectedCatId.isNotEmpty()) {
+                        isSavingNew = true
                         onSave(selectedCatId, amt)
                     }
                 },
-                enabled = availableCategories.isNotEmpty() && (amountText.toDoubleOrNull() ?: 0.0) > 0,
+                enabled = !isSavingNew && availableCategories.isNotEmpty() && selectedCatId.isNotEmpty() && (amountText.toDoubleOrNull() ?: 0.0) > 0,
                 modifier = Modifier.fillMaxWidth()
             )
         },

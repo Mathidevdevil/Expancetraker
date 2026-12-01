@@ -70,7 +70,7 @@ fun QuickAddBottomSheet(
     }
 
     var isIncome by remember {
-        mutableStateOf(initialTransaction?.type == "income")
+        mutableStateOf(initialTransaction?.type?.trim()?.equals("income", ignoreCase = true) == true)
     }
 
     var amountText by remember {
@@ -87,12 +87,14 @@ fun QuickAddBottomSheet(
     }
 
     var selectedDate by remember {
-        mutableStateOf(initialTransaction?.date ?: todayStr)
+        mutableStateOf(
+            initialTransaction?.date?.trim()?.take(10)?.takeIf { it.isNotBlank() } ?: todayStr
+        )
     }
 
     val filteredCategories = remember(categories, isIncome) {
         val targetType = if (isIncome) "income" else "expense"
-        categories.filter { it.type == targetType }
+        categories.filter { it.type.trim().equals(targetType, ignoreCase = true) }
     }
 
     var selectedCategoryId by remember {
@@ -226,7 +228,11 @@ fun QuickAddBottomSheet(
                 items = listOf("Expense", "Income"),
                 selectedIndex = if (isIncome) 1 else 0,
                 onSelect = { index ->
-                    isIncome = index == 1
+                    val nextIsIncome = index == 1
+                    isIncome = nextIsIncome
+                    if (nextIsIncome) {
+                        selectedTripId = null
+                    }
                 },
                 isDark = isDark
             )
