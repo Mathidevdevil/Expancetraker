@@ -21,6 +21,7 @@
 -keep class com.spendwise.app.data.model.** { *; }
 -keep class com.spendwise.app.data.remote.AppUpdateInfo** { *; }
 -keep class com.spendwise.app.voice.** { *; }
+-keep class com.spendwise.app.loans.** { *; }
 -keep,includedescriptorclasses class com.spendwise.app.data.remote.AppUpdateInfo$$serializer { *; }
 -keep,includedescriptorclasses class com.spendwise.app.voice.**$$serializer { *; }
 

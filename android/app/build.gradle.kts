@@ -28,8 +28,8 @@ android {
         applicationId = "com.spendwise.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 13
-        versionName = "1.1.2"
+        versionCode = 14
+        versionName = "1.2.0"
 
         val supabaseUrl = configProp("SUPABASE_URL").replace("\"", "\\\"")
         val supabaseAnonKey = configProp("SUPABASE_ANON_KEY").replace("\"", "\\\"")
@@ -145,8 +145,9 @@ dependencies {
     implementation("androidx.credentials:credentials-play-services-auth:1.3.0")
     implementation("com.google.android.libraries.identity.googleid:googleid:1.1.1")
 
-    // Coroutines
+    // Coroutines & WorkManager
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
+    implementation("androidx.work:work-runtime-ktx:2.9.1")
 
     // Unit Testing
     testImplementation("junit:junit:4.13.2")

@@ -1,8 +1,26 @@
 'use client';
 
 import React, { createContext, useContext, useEffect, useState, useMemo, useCallback } from 'react';
-import { Category, Transaction, Budget, Trip, CurrencyCode, CURRENCIES, CurrencyConfig } from '@/types/database';
+import {
+  Category,
+  Transaction,
+  Budget,
+  Trip,
+  Loan,
+  LoanPayment,
+  PartPaymentMode,
+  CurrencyCode,
+  CURRENCIES,
+  CurrencyConfig,
+} from '@/types/database';
 import type { VoiceLanguage } from '@/lib/voice-parser';
+import {
+  buildLoanExpenseTxInput,
+  buildPartPaymentRecord,
+  collectDueEmisForAutoMark,
+  resolveLoanStatusAfterPayments,
+  unlinkPaymentByTransactionId,
+} from '@/lib/loan-linkage';
 import { DEFAULT_CATEGORIES, INITIAL_TRANSACTIONS, INITIAL_BUDGETS, INITIAL_TRIPS } from '@/lib/supabase/mock-data';
 import { createClient, isSupabaseConfigured } from '@/lib/supabase/client';
 
@@ -53,6 +71,17 @@ interface FinanceContextType {
   addTrip: (trip: Omit<Trip, 'id' | 'created_at' | 'user_id'>) => Promise<Trip>;
   updateTrip: (id: string, trip: Partial<Trip>) => Promise<void>;
   deleteTrip: (id: string) => Promise<void>;
+  // Loans & EMI
+  loans: Loan[];
+  loanPayments: LoanPayment[];
+  autoMarkEmiPaid: boolean;
+  setAutoMarkEmiPaid: (enabled: boolean) => void;
+  upsertLoan: (loan: Omit<Loan, 'id' | 'created_at' | 'updated_at' | 'user_id'> & { id?: string }) => Promise<Loan>;
+  deleteLoan: (id: string) => Promise<void>;
+  markEmiPaid: (loan: Loan, amountPaise: number, date?: string, paymentMethod?: string) => Promise<LoanPayment>;
+  addPartPayment: (loan: Loan, amountPaise: number, date: string, mode: PartPaymentMode, paymentMethod?: string) => Promise<LoanPayment>;
+  forecloseLoan: (loan: Loan, amountPaise: number, date?: string, paymentMethod?: string) => Promise<LoanPayment>;
+  deleteLoanPayment: (paymentId: string, loanId: string) => Promise<void>;
   // Export
   exportToCSV: (transactionsToExport?: Transaction[], periodTitle?: string) => void;
   exportToExcel: (transactionsToExport?: Transaction[], periodTitle?: string) => void;
@@ -78,6 +107,7 @@ const CANONICAL_CATEGORY_SLUGS: Record<string, string> = {
   'freelance': 'cat-free',
   'gift / bonus': 'cat-gift',
   'other income': 'cat-other-inc',
+  'loans & emi': 'cat-loans-emi',
 };
 
 function deduplicateCategories(list: Category[], allowedUserIds?: string[]): Category[] {
@@ -110,6 +140,9 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [budgets, setBudgets] = useState<Budget[]>([]);
   const [trips, setTrips] = useState<Trip[]>([]);
+  const [loans, setLoans] = useState<Loan[]>([]);
+  const [loanPayments, setLoanPayments] = useState<LoanPayment[]>([]);
+  const [autoMarkEmiPaid, setAutoMarkEmiPaidState] = useState<boolean>(false);
   const [userProfile, setUserProfile] = useState<UserProfile>(DEFAULT_USER_PROFILE);
   const [user, setUser] = useState<any | null>(null);
   const [isLoggedIn, setIsLoggedIn] = useState<boolean>(false);
@@ -151,12 +184,19 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
       console.error('Error reading localStorage profile', e);
     }
 
+    const savedAutoMark = localStorage.getItem('spendwise_auto_mark_emi');
+    if (savedAutoMark === 'true') {
+      setAutoMarkEmiPaidState(true);
+    }
+
     // Always load from local cache first so user data is immediately available
     try {
       const storedCats = localStorage.getItem(`${LOCAL_STORAGE_KEY_PREFIX}categories`);
       const storedTxs = localStorage.getItem(`${LOCAL_STORAGE_KEY_PREFIX}transactions`);
       const storedBudgets = localStorage.getItem(`${LOCAL_STORAGE_KEY_PREFIX}budgets`);
       const storedTrips = localStorage.getItem(`${LOCAL_STORAGE_KEY_PREFIX}trips`);
+      const storedLoans = localStorage.getItem(`${LOCAL_STORAGE_KEY_PREFIX}loans`);
+      const storedLoanPayments = localStorage.getItem(`${LOCAL_STORAGE_KEY_PREFIX}loan_payments`);
 
       if (storedCats) {
         const parsedCats = JSON.parse(storedCats) as Category[];
@@ -166,6 +206,8 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
       if (storedTxs) setTransactions(JSON.parse(storedTxs));
       if (storedBudgets) setBudgets(JSON.parse(storedBudgets));
       if (storedTrips) setTrips(JSON.parse(storedTrips));
+      if (storedLoans) setLoans(JSON.parse(storedLoans));
+      if (storedLoanPayments) setLoanPayments(JSON.parse(storedLoanPayments));
     } catch (e) {
       console.error('Error reading localStorage data', e);
     }
@@ -255,11 +297,13 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
       const queryIds = ids.length > 0 ? ids : [userId];
 
       const catFilter = ['user_id.is.null', ...queryIds.map((id) => `user_id.eq.${id}`)].join(',');
-      const [catsRes, tripsRes, txsRes, budgetsRes] = await Promise.all([
+      const [catsRes, tripsRes, txsRes, budgetsRes, loansRes, loanPaysRes] = await Promise.all([
         supabase.from('categories').select('*').or(catFilter).order('created_at', { ascending: true }),
         supabase.from('trips').select('*').in('user_id', queryIds).order('start_date', { ascending: false }),
         supabase.from('transactions').select('*').in('user_id', queryIds).order('date', { ascending: false }),
         supabase.from('budgets').select('*').in('user_id', queryIds),
+        supabase.from('loans').select('*').in('user_id', queryIds).order('created_at', { ascending: false }),
+        supabase.from('loan_payments').select('*').in('user_id', queryIds).order('date', { ascending: false }),
       ]);
 
       if (catsRes.data) {
@@ -269,6 +313,8 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
       if (tripsRes.data) setTrips(tripsRes.data);
       if (txsRes.data) setTransactions(txsRes.data);
       if (budgetsRes.data) setBudgets(budgetsRes.data);
+      if (loansRes.data) setLoans(loansRes.data as Loan[]);
+      if (loanPaysRes.data) setLoanPayments(loanPaysRes.data as LoanPayment[]);
     } catch (e) {
       console.error('Failed to load remote Supabase data', e);
     } finally {
@@ -341,6 +387,32 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
           }
         }
       )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'loans', filter: `user_id=eq.${user.id}` },
+        (payload) => {
+          if (payload.eventType === 'INSERT') {
+            setLoans((prev) => [payload.new as Loan, ...prev.filter((l) => l.id !== payload.new.id)]);
+          } else if (payload.eventType === 'UPDATE') {
+            setLoans((prev) => prev.map((l) => (l.id === payload.new.id ? (payload.new as Loan) : l)));
+          } else if (payload.eventType === 'DELETE') {
+            setLoans((prev) => prev.filter((l) => l.id !== payload.old.id));
+          }
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'loan_payments', filter: `user_id=eq.${user.id}` },
+        (payload) => {
+          if (payload.eventType === 'INSERT') {
+            setLoanPayments((prev) => [payload.new as LoanPayment, ...prev.filter((p) => p.id !== payload.new.id)]);
+          } else if (payload.eventType === 'UPDATE') {
+            setLoanPayments((prev) => prev.map((p) => (p.id === payload.new.id ? (payload.new as LoanPayment) : p)));
+          } else if (payload.eventType === 'DELETE') {
+            setLoanPayments((prev) => prev.filter((p) => p.id !== payload.old.id));
+          }
+        }
+      )
       .subscribe((status) => {
         setIsRealtimeConnected(status === 'SUBSCRIBED');
       });
@@ -357,10 +429,12 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
       localStorage.setItem(`${LOCAL_STORAGE_KEY_PREFIX}transactions`, JSON.stringify(transactions));
       localStorage.setItem(`${LOCAL_STORAGE_KEY_PREFIX}budgets`, JSON.stringify(budgets));
       localStorage.setItem(`${LOCAL_STORAGE_KEY_PREFIX}trips`, JSON.stringify(trips));
+      localStorage.setItem(`${LOCAL_STORAGE_KEY_PREFIX}loans`, JSON.stringify(loans));
+      localStorage.setItem(`${LOCAL_STORAGE_KEY_PREFIX}loan_payments`, JSON.stringify(loanPayments));
     } catch (e) {
       console.error('Failed to sync to localStorage', e);
     }
-  }, [categories, transactions, budgets, trips]);
+  }, [categories, transactions, budgets, trips, loans, loanPayments]);
 
   const setCurrencyCode = (code: CurrencyCode) => {
     setCurrencyCodeState(code);
@@ -468,6 +542,32 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
   };
 
   const deleteTransaction = async (id: string) => {
+    const unlinkResult = unlinkPaymentByTransactionId({
+      transactionId: id,
+      loans,
+      loanPayments,
+    });
+    if (unlinkResult.removedPayment) {
+      setLoanPayments(unlinkResult.nextPayments);
+      if (unlinkResult.updatedLoan) {
+        const reopened = unlinkResult.updatedLoan;
+        setLoans((prev) => prev.map((l) => (l.id === reopened.id ? reopened : l)));
+      }
+      if (isSupabaseLive) {
+        try {
+          await supabase.from('loan_payments').delete().eq('id', unlinkResult.removedPayment.id);
+          if (unlinkResult.updatedLoan) {
+            await supabase
+              .from('loans')
+              .update({ status: unlinkResult.updatedLoan.status, updated_at: unlinkResult.updatedLoan.updated_at })
+              .eq('id', unlinkResult.updatedLoan.id);
+          }
+        } catch (err) {
+          console.error('Error unlinking loan payment in Supabase', err);
+        }
+      }
+    }
+
     setTransactions((prev) => prev.filter((t) => t.id !== id));
 
     if (isSupabaseLive) {
@@ -963,6 +1063,271 @@ ${transactionRows}
     }
   }, [fetchRemoteData]);
 
+  // Loans & EMI Actions
+  const setAutoMarkEmiPaid = useCallback((enabled: boolean) => {
+    setAutoMarkEmiPaidState(enabled);
+    try {
+      localStorage.setItem('spendwise_auto_mark_emi', enabled ? 'true' : 'false');
+    } catch (_) {}
+  }, []);
+
+  const upsertLoan = async (
+    loanInput: Omit<Loan, 'id' | 'created_at' | 'updated_at' | 'user_id'> & { id?: string }
+  ): Promise<Loan> => {
+    const targetUserId = user?.id || (userProfile?.email && userProfile.email !== '' ? userProfile.email : 'user@spendwise.app');
+    const now = new Date().toISOString();
+    const id = loanInput.id || (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `loan-${Date.now()}`);
+    const existing = loans.find((l) => l.id === id);
+    const fullLoan: Loan = {
+      ...loanInput,
+      id,
+      user_id: existing?.user_id || targetUserId,
+      created_at: existing?.created_at || now,
+      updated_at: now,
+    };
+
+    setLoans((prev) => {
+      const idx = prev.findIndex((l) => l.id === id);
+      if (idx >= 0) {
+        return prev.map((l) => (l.id === id ? fullLoan : l));
+      }
+      return [fullLoan, ...prev];
+    });
+
+    if (isSupabaseLive && targetUserId !== 'demo-user') {
+      try {
+        const { data, error } = await supabase
+          .from('loans')
+          .upsert({
+            id: fullLoan.id,
+            user_id: fullLoan.user_id,
+            name: fullLoan.name,
+            lender: fullLoan.lender,
+            type: fullLoan.type,
+            principal_paise: fullLoan.principal_paise,
+            interest_rate_bps: fullLoan.interest_rate_bps,
+            tenure_months: fullLoan.tenure_months,
+            start_date: fullLoan.start_date,
+            emi_amount_paise: fullLoan.emi_amount_paise,
+            is_custom_emi: fullLoan.is_custom_emi,
+            emi_due_day: fullLoan.emi_due_day,
+            payment_method: fullLoan.payment_method,
+            status: fullLoan.status,
+            notes: fullLoan.notes,
+            auto_mark_paid: fullLoan.auto_mark_paid,
+            reminder_enabled: fullLoan.reminder_enabled,
+            rate_changes_json: fullLoan.rate_changes_json,
+            created_at: fullLoan.created_at,
+            updated_at: fullLoan.updated_at,
+          })
+          .select()
+          .single();
+        if (error) throw error;
+        if (data) {
+          const saved = data as Loan;
+          setLoans((prev) => prev.map((l) => (l.id === id ? saved : l)));
+          return saved;
+        }
+      } catch (err) {
+        console.error('Error upserting loan in Supabase', err);
+      }
+    }
+    return fullLoan;
+  };
+
+  const deleteLoan = async (id: string) => {
+    setLoans((prev) => prev.filter((l) => l.id !== id));
+    setLoanPayments((prev) => prev.filter((p) => p.loan_id !== id));
+
+    if (isSupabaseLive) {
+      try {
+        await supabase.from('loan_payments').delete().eq('loan_id', id);
+        await supabase.from('loans').delete().eq('id', id);
+      } catch (err) {
+        console.error('Error deleting loan in Supabase', err);
+      }
+    }
+  };
+
+  const recordLoanPaymentWithTx = async (params: {
+    loan: Loan;
+    amountPaise: number;
+    date: string;
+    kind: 'EMI' | 'Part-payment' | 'Foreclosure';
+    partPaymentMode: PartPaymentMode | null;
+    paymentMethod?: string;
+    forceClose?: boolean;
+  }): Promise<LoanPayment> => {
+    const { loan, amountPaise, date, kind, partPaymentMode, paymentMethod, forceClose } = params;
+    const txInput = buildLoanExpenseTxInput({
+      loan,
+      amountPaise,
+      date,
+      paymentMethod,
+      kind,
+    });
+    const createdTx = await addTransaction(txInput);
+    const targetUserId = user?.id || (userProfile?.email && userProfile.email !== '' ? userProfile.email : 'user@spendwise.app');
+    const payId = typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `lp-${Date.now()}`;
+    const payment = buildPartPaymentRecord({
+      id: payId,
+      userId: targetUserId,
+      loanId: loan.id,
+      date,
+      amountPaise,
+      kind,
+      partPaymentMode,
+      linkedTransactionId: createdTx.id,
+    });
+
+    const nextPaymentsForLoan = [...loanPayments.filter((p) => p.loan_id === loan.id), payment];
+    setLoanPayments((prev) => [payment, ...prev]);
+
+    const nextStatus = forceClose
+      ? 'Closed'
+      : resolveLoanStatusAfterPayments(loan, nextPaymentsForLoan);
+
+    if (nextStatus !== loan.status) {
+      await upsertLoan({ ...loan, status: nextStatus });
+    }
+
+    if (isSupabaseLive && targetUserId !== 'demo-user') {
+      try {
+        const { data, error } = await supabase
+          .from('loan_payments')
+          .upsert({
+            id: payment.id,
+            user_id: payment.user_id,
+            loan_id: payment.loan_id,
+            date: payment.date,
+            amount_paise: payment.amount_paise,
+            kind: payment.kind,
+            part_payment_mode: payment.part_payment_mode,
+            linked_transaction_id: payment.linked_transaction_id,
+            created_at: payment.created_at,
+          })
+          .select()
+          .single();
+        if (error) throw error;
+        if (data) {
+          const saved = data as LoanPayment;
+          setLoanPayments((prev) => prev.map((p) => (p.id === payment.id ? saved : p)));
+          return saved;
+        }
+      } catch (err) {
+        console.error('Error inserting loan payment in Supabase', err);
+      }
+    }
+    return payment;
+  };
+
+  const markEmiPaid = async (
+    loan: Loan,
+    amountPaise: number,
+    date: string = new Date().toISOString().split('T')[0],
+    paymentMethod?: string
+  ): Promise<LoanPayment> => {
+    return recordLoanPaymentWithTx({
+      loan,
+      amountPaise,
+      date,
+      kind: 'EMI',
+      partPaymentMode: null,
+      paymentMethod,
+    });
+  };
+
+  const addPartPayment = async (
+    loan: Loan,
+    amountPaise: number,
+    date: string,
+    mode: PartPaymentMode,
+    paymentMethod?: string
+  ): Promise<LoanPayment> => {
+    return recordLoanPaymentWithTx({
+      loan,
+      amountPaise,
+      date,
+      kind: 'Part-payment',
+      partPaymentMode: mode,
+      paymentMethod,
+    });
+  };
+
+  const forecloseLoan = async (
+    loan: Loan,
+    amountPaise: number,
+    date: string = new Date().toISOString().split('T')[0],
+    paymentMethod?: string
+  ): Promise<LoanPayment> => {
+    return recordLoanPaymentWithTx({
+      loan,
+      amountPaise,
+      date,
+      kind: 'Foreclosure',
+      partPaymentMode: null,
+      paymentMethod,
+      forceClose: true,
+    });
+  };
+
+  const deleteLoanPayment = async (paymentId: string, loanId: string) => {
+    const target = loanPayments.find((p) => p.id === paymentId);
+    const nextPayments = loanPayments.filter((p) => p.id !== paymentId);
+    setLoanPayments(nextPayments);
+
+    if (isSupabaseLive) {
+      try {
+        await supabase.from('loan_payments').delete().eq('id', paymentId);
+      } catch (err) {
+        console.error('Error deleting loan payment in Supabase', err);
+      }
+    }
+
+    if (target?.linked_transaction_id) {
+      setTransactions((prev) => prev.filter((t) => t.id !== target.linked_transaction_id));
+      if (isSupabaseLive) {
+        try {
+          await supabase.from('transactions').delete().eq('id', target.linked_transaction_id);
+        } catch (err) {
+          console.error('Error deleting linked transaction in Supabase', err);
+        }
+      }
+    }
+
+    const loan = loans.find((l) => l.id === loanId);
+    if (loan) {
+      const remaining = nextPayments.filter((p) => p.loan_id === loanId);
+      const nextStatus = resolveLoanStatusAfterPayments(loan, remaining);
+      if (nextStatus !== loan.status) {
+        await upsertLoan({ ...loan, status: nextStatus });
+      }
+    }
+  };
+
+  const autoMarkCheckedRef = React.useRef<string>('');
+  useEffect(() => {
+    if (isLoading || loans.length === 0) return;
+    const todayIso = new Date().toISOString().split('T')[0];
+    const sig = `${todayIso}|${autoMarkEmiPaid}|${loans.map((l) => `${l.id}:${l.auto_mark_paid}:${l.status}`).join(',')}|${loanPayments.length}`;
+    if (autoMarkCheckedRef.current === sig) return;
+
+    const dueItems = collectDueEmisForAutoMark({
+      loans,
+      loanPayments,
+      globalAutoMarkEnabled: autoMarkEmiPaid,
+      todayIso,
+    });
+    if (dueItems.length === 0) return;
+
+    autoMarkCheckedRef.current = sig;
+    (async () => {
+      for (const item of dueItems) {
+        await markEmiPaid(item.loan, item.amountPaise, item.date, item.loan.payment_method);
+      }
+    })();
+  }, [isLoading, loans, loanPayments, autoMarkEmiPaid]);
+
   const logout = useCallback(async () => {
     setIsLoggedIn(false);
     setUser(null);
@@ -970,6 +1335,8 @@ ${transactionRows}
     setTransactions([]);
     setBudgets([]);
     setTrips([]);
+    setLoans([]);
+    setLoanPayments([]);
     setCategories(DEFAULT_CATEGORIES);
     try {
       localStorage.removeItem('spendwise_is_logged_in');
@@ -977,6 +1344,8 @@ ${transactionRows}
       localStorage.removeItem(`${LOCAL_STORAGE_KEY_PREFIX}transactions`);
       localStorage.removeItem(`${LOCAL_STORAGE_KEY_PREFIX}budgets`);
       localStorage.removeItem(`${LOCAL_STORAGE_KEY_PREFIX}trips`);
+      localStorage.removeItem(`${LOCAL_STORAGE_KEY_PREFIX}loans`);
+      localStorage.removeItem(`${LOCAL_STORAGE_KEY_PREFIX}loan_payments`);
       localStorage.removeItem(`${LOCAL_STORAGE_KEY_PREFIX}categories`);
       if (isSupabaseConfigured()) {
         await supabase.auth.signOut();
@@ -1025,6 +1394,16 @@ ${transactionRows}
         addTrip,
         updateTrip,
         deleteTrip,
+        loans,
+        loanPayments,
+        autoMarkEmiPaid,
+        setAutoMarkEmiPaid,
+        upsertLoan,
+        deleteLoan,
+        markEmiPaid,
+        addPartPayment,
+        forecloseLoan,
+        deleteLoanPayment,
         exportToCSV,
         exportToExcel,
       }}

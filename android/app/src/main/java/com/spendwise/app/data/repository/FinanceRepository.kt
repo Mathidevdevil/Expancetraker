@@ -10,8 +10,17 @@ import com.spendwise.app.data.local.AppDatabase
 import com.spendwise.app.data.local.SecurePrefsHelper
 import com.spendwise.app.data.model.*
 import com.spendwise.app.data.remote.SupabaseClientProvider
+import com.spendwise.app.loans.LoanCalcInput
+import com.spendwise.app.loans.LoanCalcPayment
+import com.spendwise.app.loans.LoanCalculator
+import com.spendwise.app.loans.PartPaymentMode
+import com.spendwise.app.loans.RateChange
 import io.github.jan.supabase.gotrue.auth
 import io.github.jan.supabase.postgrest.from
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -44,6 +53,8 @@ class FinanceRepository @Inject constructor(
     private val transactionDao = appDatabase.transactionDao()
     private val budgetDao = appDatabase.budgetDao()
     private val tripDao = appDatabase.tripDao()
+    private val loanDao = appDatabase.loanDao()
+    private val loanPaymentDao = appDatabase.loanPaymentDao()
 
     init {
         CoroutineScope(Dispatchers.IO).launch {
@@ -103,7 +114,8 @@ class FinanceRepository @Inject constructor(
         "investment" to "cat-inv",
         "freelance" to "cat-free",
         "gift / bonus" to "cat-gift",
-        "other income" to "cat-other-inc"
+        "other income" to "cat-other-inc",
+        "loans & emi" to "cat-loans-emi"
     )
 
     private suspend fun resolveCanonicalCategoryId(categoryId: String?): String? {
@@ -135,7 +147,8 @@ class FinanceRepository @Inject constructor(
             CategoryEntity(id = "cat-inv", name = "Investment", type = "income", icon = "TrendingUp", color = "#059669", isDefault = true),
             CategoryEntity(id = "cat-free", name = "Freelance", type = "income", icon = "Laptop", color = "#34D399", isDefault = true),
             CategoryEntity(id = "cat-gift", name = "Gift / Bonus", type = "income", icon = "Gift", color = "#2DD4BF", isDefault = true),
-            CategoryEntity(id = "cat-other-inc", name = "Other Income", type = "income", icon = "PlusCircle", color = "#14B8A6", isDefault = true)
+            CategoryEntity(id = "cat-other-inc", name = "Other Income", type = "income", icon = "PlusCircle", color = "#14B8A6", isDefault = true),
+            CategoryEntity(id = "cat-loans-emi", name = "Loans & EMI", type = "expense", icon = "Landmark", color = "#D4AF6A", isDefault = true)
         )
         categoryDao.insertAll(defaults)
     }
@@ -214,6 +227,8 @@ class FinanceRepository @Inject constructor(
         transactionDao.clearAllTransactions()
         budgetDao.clearAllBudgets()
         tripDao.clearAllTrips()
+        loanPaymentDao.clearAllLoanPayments()
+        loanDao.clearAllLoans()
     }
 
     private val _themeMode = MutableStateFlow(
@@ -239,6 +254,16 @@ class FinanceRepository @Inject constructor(
         val valid = if (languageTag == "ta-IN") "ta-IN" else "en-IN"
         prefs.putString("voice_language", valid)
         _voiceLanguage.value = valid
+    }
+
+    private val _autoMarkEmiPaid = MutableStateFlow(
+        prefs.getBoolean("auto_mark_emi_paid", false)
+    )
+    val autoMarkEmiPaid: StateFlow<Boolean> = _autoMarkEmiPaid.asStateFlow()
+
+    fun setAutoMarkEmiPaid(enabled: Boolean) {
+        prefs.putBoolean("auto_mark_emi_paid", enabled)
+        _autoMarkEmiPaid.value = enabled
     }
 
     private val _userProfile = MutableStateFlow(
@@ -303,6 +328,8 @@ class FinanceRepository @Inject constructor(
     val allCategories: Flow<List<CategoryEntity>> = categoryDao.getAllCategories().map { deduplicateCategories(it) }
     val allTrips: Flow<List<TripEntity>> = tripDao.getAllTrips()
     val allBudgets: Flow<List<BudgetEntity>> = budgetDao.getAllBudgets()
+    val allLoans: Flow<List<LoanEntity>> = loanDao.getAllLoans()
+    val allLoanPayments: Flow<List<LoanPaymentEntity>> = loanPaymentDao.getAllLoanPayments()
 
     fun getBudgetsForMonth(month: Int, year: Int): Flow<List<BudgetEntity>> =
         budgetDao.getBudgetsForMonth(month, year)
@@ -458,7 +485,62 @@ class FinanceRepository @Inject constructor(
                 Log.w("FinanceRepository", "Error syncing pending budgets: ${e.message}")
             }
 
-            // 5. Pull any remote updates from Supabase
+            // 5. Sync Pending Loans & Loan Payments
+            try {
+                val pendingLoans = loanDao.getPendingSyncLoans()
+                for (loan in pendingLoans) {
+                    try {
+                        val targetLoan = loan.copy(
+                            userId = if ((loan.userId == "user@spendwise.app" || loan.userId == "default-user" || loan.userId.isBlank()) && currentUserId != "user@spendwise.app") {
+                                currentUserId
+                            } else loan.userId,
+                            createdAt = loan.createdAt.ifBlank { nowIsoUtc() }
+                        )
+                        loanDao.insertOrUpdate(targetLoan)
+                        client.from("loans").upsert(targetLoan)
+                        loanDao.updateSyncStatus(loan.id, SyncStatus.SYNCED)
+                    } catch (e: Exception) {
+                        Log.w("FinanceRepository", "Failed syncing pending loan: ${e::class.java.simpleName}")
+                    }
+                }
+                for (loan in loanDao.getPendingDeleteLoans()) {
+                    try {
+                        client.from("loans").delete { filter { eq("id", loan.id) } }
+                        loanDao.deletePermanently(loan.id)
+                    } catch (e: Exception) {
+                        Log.w("FinanceRepository", "Failed deleting remote loan: ${e::class.java.simpleName}")
+                    }
+                }
+
+                val pendingLoanPays = loanPaymentDao.getPendingSyncLoanPayments()
+                for (lp in pendingLoanPays) {
+                    try {
+                        val targetLp = lp.copy(
+                            userId = if ((lp.userId == "user@spendwise.app" || lp.userId == "default-user" || lp.userId.isBlank()) && currentUserId != "user@spendwise.app") {
+                                currentUserId
+                            } else lp.userId,
+                            createdAt = lp.createdAt.ifBlank { nowIsoUtc() }
+                        )
+                        loanPaymentDao.insertOrUpdate(targetLp)
+                        client.from("loan_payments").upsert(targetLp)
+                        loanPaymentDao.updateSyncStatus(lp.id, SyncStatus.SYNCED)
+                    } catch (e: Exception) {
+                        Log.w("FinanceRepository", "Failed syncing pending loan payment: ${e::class.java.simpleName}")
+                    }
+                }
+                for (lp in loanPaymentDao.getPendingDeleteLoanPayments()) {
+                    try {
+                        client.from("loan_payments").delete { filter { eq("id", lp.id) } }
+                        loanPaymentDao.deletePermanently(lp.id)
+                    } catch (e: Exception) {
+                        Log.w("FinanceRepository", "Failed deleting remote loan payment: ${e::class.java.simpleName}")
+                    }
+                }
+            } catch (e: Exception) {
+                Log.w("FinanceRepository", "Error syncing pending loans: ${e::class.java.simpleName}")
+            }
+
+            // 6. Pull any remote updates from Supabase
             syncFromCloud()
         } catch (e: Exception) {
             Log.e("FinanceRepository", "Global sync error: ${e.message}", e)
@@ -568,6 +650,29 @@ class FinanceRepository @Inject constructor(
                 } catch (e: Exception) {
                     Log.w("FinanceRepository", "Error fetching remote categories: ${e.message}")
                 }
+
+                // 5. Loans & Loan Payments
+                try {
+                    val remoteLoans = client.from("loans").select {
+                        filter { isIn("user_id", userIds) }
+                    }.decodeList<LoanEntity>()
+                    if (remoteLoans.isNotEmpty()) {
+                        val pendingLoanIds = loanDao.getPendingSyncLoans().map { it.id }.toSet()
+                        val safeLoans = remoteLoans.filter { !pendingLoanIds.contains(it.id) }
+                        if (safeLoans.isNotEmpty()) loanDao.insertAll(safeLoans)
+                    }
+
+                    val remoteLoanPayments = client.from("loan_payments").select {
+                        filter { isIn("user_id", userIds) }
+                    }.decodeList<LoanPaymentEntity>()
+                    if (remoteLoanPayments.isNotEmpty()) {
+                        val pendingPayIds = loanPaymentDao.getPendingSyncLoanPayments().map { it.id }.toSet()
+                        val safePays = remoteLoanPayments.filter { !pendingPayIds.contains(it.id) }
+                        if (safePays.isNotEmpty()) loanPaymentDao.insertAll(safePays)
+                    }
+                } catch (e: Exception) {
+                    Log.w("FinanceRepository", "Error fetching remote loans: ${e::class.java.simpleName}")
+                }
             } catch (e: Exception) {
                 Log.e("FinanceRepository", "Cloud sync exception: ${e.message}", e)
             }
@@ -615,6 +720,18 @@ class FinanceRepository @Inject constructor(
         date: String = todayIsoDate(),
         type: String = "expense"
     ) {
+        quickAddExpenseAndReturnId(amount, categoryId, tripId, paymentMethod, note, date, type)
+    }
+
+    suspend fun quickAddExpenseAndReturnId(
+        amount: Double,
+        categoryId: String?,
+        tripId: String?,
+        paymentMethod: String,
+        note: String?,
+        date: String = todayIsoDate(),
+        type: String = "expense"
+    ): String {
         val currentUserId = getEffectiveUserId()
         val canonicalCatId = resolveCanonicalCategoryId(categoryId)
         val tx = TransactionEntity(
@@ -639,10 +756,11 @@ class FinanceRepository @Inject constructor(
                     supabaseProvider.getClient().from("transactions").upsert(tx)
                     transactionDao.insertOrUpdate(tx.copy(syncStatus = SyncStatus.SYNCED))
                 } catch (e: Exception) {
-                    Log.w("FinanceRepository", "Saved locally. Supabase upload queued/error: ${e.message}")
+                    Log.w("FinanceRepository", "Saved locally. Supabase upload queued/error: ${e::class.java.simpleName}")
                 }
             }
         }
+        return tx.id
     }
 
     suspend fun insertTransaction(transaction: TransactionEntity) {
@@ -691,6 +809,11 @@ class FinanceRepository @Inject constructor(
     }
 
     suspend fun deleteTransaction(id: String) {
+        val linkedLoanPayment = loanPaymentDao.getPaymentByLinkedTransactionId(id)
+        if (linkedLoanPayment != null) {
+            deleteLoanPayment(linkedLoanPayment.id, linkedLoanPayment.loanId)
+        }
+
         transactionDao.markForDeletion(id)
         if (supabaseProvider.isConfigured) {
             withContext(Dispatchers.IO) {
@@ -700,7 +823,7 @@ class FinanceRepository @Inject constructor(
                     }
                     transactionDao.deletePermanently(id)
                 } catch (e: Exception) {
-                    Log.w("FinanceRepository", "Error deleting transaction from Supabase: ${e.message}")
+                    Log.w("FinanceRepository", "Error deleting transaction from Supabase: ${e::class.java.simpleName}")
                 }
             }
         }
@@ -822,6 +945,284 @@ class FinanceRepository @Inject constructor(
                 } catch (e: Exception) {
                     Log.w("FinanceRepository", "Error deleting trip from Supabase: ${e.message}")
                 }
+            }
+        }
+    }
+
+    // =========================================================================
+    // Loans & EMI Operations (Additive)
+    // =========================================================================
+
+    fun parseRateChanges(jsonStr: String?): List<RateChange> {
+        if (jsonStr.isNullOrBlank()) return emptyList()
+        return runCatching {
+            val arr = Json.parseToJsonElement(jsonStr).jsonArray
+            arr.mapNotNull { el ->
+                val obj = el.jsonObject
+                val dt = obj["effectiveDate"]?.jsonPrimitive?.content ?: return@mapNotNull null
+                val bps = obj["rateBps"]?.jsonPrimitive?.content?.toIntOrNull() ?: return@mapNotNull null
+                RateChange(dt, bps)
+            }
+        }.getOrDefault(emptyList())
+    }
+
+    suspend fun upsertLoan(loan: LoanEntity) {
+        val currentUserId = getEffectiveUserId()
+        val existing = loanDao.getLoanById(loan.id)
+        val cleanLoan = loan.copy(
+            userId = if (loan.userId.isBlank() || loan.userId == "default-user" || loan.userId == "user@spendwise.app") currentUserId else loan.userId,
+            createdAt = loan.createdAt.ifBlank { nowIsoUtc() },
+            syncStatus = if (existing != null) SyncStatus.PENDING_UPDATE else SyncStatus.PENDING_INSERT
+        )
+        loanDao.insertOrUpdate(cleanLoan)
+        if (supabaseProvider.isConfigured && cleanLoan.userId != "demo-user") {
+            withContext(Dispatchers.IO) {
+                try {
+                    supabaseProvider.getClient().from("loans").upsert(cleanLoan)
+                    loanDao.insertOrUpdate(cleanLoan.copy(syncStatus = SyncStatus.SYNCED))
+                } catch (e: Exception) {
+                    Log.w("FinanceRepository", "Error uploading loan to Supabase: ${e::class.java.simpleName}")
+                }
+            }
+        }
+    }
+
+    suspend fun deleteLoan(id: String) {
+        loanDao.markForDeletion(id)
+        loanPaymentDao.deleteByLoanId(id)
+        if (supabaseProvider.isConfigured) {
+            withContext(Dispatchers.IO) {
+                try {
+                    supabaseProvider.getClient().from("loans").delete {
+                        filter { eq("id", id) }
+                    }
+                    loanDao.deletePermanently(id)
+                } catch (e: Exception) {
+                    Log.w("FinanceRepository", "Error deleting loan from Supabase: ${e::class.java.simpleName}")
+                }
+            }
+        }
+    }
+
+    /**
+     * Marks an EMI as paid by creating a normal expense transaction via quickAddExpenseAndReturnId
+     * under the "Loans & EMI" default category and linking it via loan_payments.
+     */
+    suspend fun markEmiPaid(
+        loan: LoanEntity,
+        amountPaise: Long,
+        date: String = todayIsoDate(),
+        paymentMethod: String = loan.paymentMethod
+    ): LoanPaymentEntity {
+        val currentUserId = getEffectiveUserId()
+        ensureDefaultCategoriesSeeded()
+        val rupees = amountPaise.toDouble() / 100.0
+        val txId = quickAddExpenseAndReturnId(
+            amount = rupees,
+            categoryId = "cat-loans-emi",
+            tripId = null,
+            paymentMethod = paymentMethod,
+            note = "${loan.name} EMI (${loan.lender})",
+            date = date,
+            type = "expense"
+        )
+        val payment = LoanPaymentEntity(
+            userId = currentUserId,
+            loanId = loan.id,
+            date = date,
+            amountPaise = amountPaise,
+            kind = "EMI",
+            linkedTransactionId = txId,
+            createdAt = nowIsoUtc(),
+            syncStatus = SyncStatus.PENDING_INSERT
+        )
+        insertLoanPaymentAndRefreshStatus(loan, payment)
+        return payment
+    }
+
+    suspend fun addPartPayment(
+        loan: LoanEntity,
+        amountPaise: Long,
+        date: String = todayIsoDate(),
+        mode: PartPaymentMode
+    ): LoanPaymentEntity {
+        val currentUserId = getEffectiveUserId()
+        ensureDefaultCategoriesSeeded()
+        val rupees = amountPaise.toDouble() / 100.0
+        val txId = quickAddExpenseAndReturnId(
+            amount = rupees,
+            categoryId = "cat-loans-emi",
+            tripId = null,
+            paymentMethod = loan.paymentMethod,
+            note = "${loan.name} Part-payment (${mode.label})",
+            date = date,
+            type = "expense"
+        )
+        val payment = LoanPaymentEntity(
+            userId = currentUserId,
+            loanId = loan.id,
+            date = date,
+            amountPaise = amountPaise,
+            kind = "Part-payment",
+            partPaymentMode = mode.wireValue,
+            linkedTransactionId = txId,
+            createdAt = nowIsoUtc(),
+            syncStatus = SyncStatus.PENDING_INSERT
+        )
+        insertLoanPaymentAndRefreshStatus(loan, payment)
+        return payment
+    }
+
+    suspend fun forecloseLoan(
+        loan: LoanEntity,
+        settlementAmountPaise: Long,
+        date: String = todayIsoDate()
+    ): LoanPaymentEntity {
+        val currentUserId = getEffectiveUserId()
+        ensureDefaultCategoriesSeeded()
+        val txId = if (settlementAmountPaise > 0L) {
+            quickAddExpenseAndReturnId(
+                amount = settlementAmountPaise.toDouble() / 100.0,
+                categoryId = "cat-loans-emi",
+                tripId = null,
+                paymentMethod = loan.paymentMethod,
+                note = "${loan.name} Foreclosure (${loan.lender})",
+                date = date,
+                type = "expense"
+            )
+        } else null
+
+        val payment = LoanPaymentEntity(
+            userId = currentUserId,
+            loanId = loan.id,
+            date = date,
+            amountPaise = settlementAmountPaise.coerceAtLeast(1L),
+            kind = "Foreclosure",
+            linkedTransactionId = txId,
+            createdAt = nowIsoUtc(),
+            syncStatus = SyncStatus.PENDING_INSERT
+        )
+        loanPaymentDao.insertOrUpdate(payment)
+        if (supabaseProvider.isConfigured && payment.userId != "demo-user") {
+            withContext(Dispatchers.IO) {
+                runCatching {
+                    supabaseProvider.getClient().from("loan_payments").upsert(payment)
+                    loanPaymentDao.insertOrUpdate(payment.copy(syncStatus = SyncStatus.SYNCED))
+                }
+            }
+        }
+        upsertLoan(loan.copy(status = "Closed"))
+        return payment
+    }
+
+    private suspend fun insertLoanPaymentAndRefreshStatus(loan: LoanEntity, payment: LoanPaymentEntity) {
+        loanPaymentDao.insertOrUpdate(payment)
+        if (supabaseProvider.isConfigured && payment.userId != "demo-user") {
+            withContext(Dispatchers.IO) {
+                runCatching {
+                    supabaseProvider.getClient().from("loan_payments").upsert(payment)
+                    loanPaymentDao.insertOrUpdate(payment.copy(syncStatus = SyncStatus.SYNCED))
+                }
+            }
+        }
+        val allPays = loanPaymentDao.getPaymentsForLoanOnce(loan.id)
+        val summary = LoanCalculator.calculateSummary(
+            loan = LoanCalcInput(
+                id = loan.id,
+                name = loan.name,
+                lender = loan.lender,
+                type = loan.type,
+                principalPaise = loan.principalPaise,
+                interestRateBps = loan.interestRateBps,
+                tenureMonths = loan.tenureMonths,
+                startDate = loan.startDate,
+                emiAmountPaise = loan.emiAmountPaise,
+                isCustomEmi = loan.isCustomEmi,
+                emiDueDay = loan.emiDueDay,
+                status = loan.status,
+                rateChanges = parseRateChanges(loan.rateChangesJson)
+            ),
+            payments = allPays.map {
+                LoanCalcPayment(it.id, it.date, it.amountPaise, it.kind, it.partPaymentMode, it.linkedTransactionId)
+            }
+        )
+        if (summary.outstandingPaise <= 0L && loan.status != "Closed") {
+            upsertLoan(loan.copy(status = "Closed"))
+        }
+    }
+
+    suspend fun deleteLoanPayment(paymentId: String, loanId: String) {
+        loanPaymentDao.markForDeletion(paymentId)
+        if (supabaseProvider.isConfigured) {
+            withContext(Dispatchers.IO) {
+                runCatching {
+                    supabaseProvider.getClient().from("loan_payments").delete {
+                        filter { eq("id", paymentId) }
+                    }
+                    loanPaymentDao.deletePermanently(paymentId)
+                }
+            }
+        }
+        val loan = loanDao.getLoanById(loanId) ?: return
+        val remainingPays = loanPaymentDao.getPaymentsForLoanOnce(loanId)
+        val recomputed = LoanCalculator.calculateSummary(
+            loan = LoanCalcInput(
+                id = loan.id,
+                name = loan.name,
+                lender = loan.lender,
+                type = loan.type,
+                principalPaise = loan.principalPaise,
+                interestRateBps = loan.interestRateBps,
+                tenureMonths = loan.tenureMonths,
+                startDate = loan.startDate,
+                emiAmountPaise = loan.emiAmountPaise,
+                isCustomEmi = loan.isCustomEmi,
+                emiDueDay = loan.emiDueDay,
+                status = "Active",
+                rateChanges = parseRateChanges(loan.rateChangesJson)
+            ),
+            payments = remainingPays.map {
+                LoanCalcPayment(it.id, it.date, it.amountPaise, it.kind, it.partPaymentMode, it.linkedTransactionId)
+            }
+        )
+        if (loan.status == "Closed" && recomputed.outstandingPaise > 0L) {
+            upsertLoan(loan.copy(status = "Active"))
+        }
+    }
+
+    suspend fun autoMarkDueEmisIfEnabled() {
+        val globalEnabled = _autoMarkEmiPaid.value
+        val today = java.time.LocalDate.now()
+        val todayIso = today.toString()
+        val loans = loanDao.getAllLoansOnce()
+        for (loan in loans) {
+            if (loan.status.equals("Closed", true)) continue
+            if (!globalEnabled && !loan.autoMarkPaid) continue
+            val pays = loanPaymentDao.getPaymentsForLoanOnce(loan.id)
+            val summary = LoanCalculator.calculateSummary(
+                loan = LoanCalcInput(
+                    id = loan.id,
+                    name = loan.name,
+                    lender = loan.lender,
+                    type = loan.type,
+                    principalPaise = loan.principalPaise,
+                    interestRateBps = loan.interestRateBps,
+                    tenureMonths = loan.tenureMonths,
+                    startDate = loan.startDate,
+                    emiAmountPaise = loan.emiAmountPaise,
+                    isCustomEmi = loan.isCustomEmi,
+                    emiDueDay = loan.emiDueDay,
+                    status = loan.status,
+                    rateChanges = parseRateChanges(loan.rateChangesJson)
+                ),
+                payments = pays.map {
+                    LoanCalcPayment(it.id, it.date, it.amountPaise, it.kind, it.partPaymentMode, it.linkedTransactionId)
+                },
+                today = today
+            )
+            val nextDue = summary.nextDueDate ?: continue
+            if (nextDue <= todayIso && summary.nextDueAmountPaise > 0L) {
+                markEmiPaid(loan, summary.nextDueAmountPaise, nextDue, loan.paymentMethod)
             }
         }
     }

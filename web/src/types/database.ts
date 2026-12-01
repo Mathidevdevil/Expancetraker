@@ -70,3 +70,54 @@ export const CURRENCIES: Record<CurrencyCode, CurrencyConfig> = {
   EUR: { code: 'EUR', symbol: '€', name: 'Euro' },
   GBP: { code: 'GBP', symbol: '£', name: 'British Pound' },
 };
+
+export type LoanType =
+  | 'Home'
+  | 'Car'
+  | 'Personal'
+  | 'Education'
+  | 'Credit card EMI'
+  | 'Gold'
+  | 'Other';
+
+export type LoanStatus = 'Active' | 'Closed';
+
+export type LoanPaymentKind = 'EMI' | 'Part-payment' | 'Foreclosure';
+
+export type PartPaymentMode = 'reduce_tenure' | 'reduce_emi';
+
+export interface Loan {
+  id: string;
+  user_id: string;
+  name: string;
+  lender: string;
+  type: LoanType;
+  principal_paise: number;
+  interest_rate_bps: number;
+  tenure_months: number;
+  start_date: string; // YYYY-MM-DD
+  emi_amount_paise: number;
+  is_custom_emi: boolean;
+  emi_due_day: number;
+  payment_method: PaymentMethod;
+  status: LoanStatus;
+  reminder_enabled: boolean;
+  auto_mark_paid: boolean;
+  rate_changes_json?: string | null;
+  notes?: string | null;
+  created_at: string;
+  updated_at?: string;
+}
+
+export interface LoanPayment {
+  id: string;
+  user_id: string;
+  loan_id: string;
+  date: string; // YYYY-MM-DD
+  amount_paise: number;
+  kind: LoanPaymentKind;
+  part_payment_mode?: PartPaymentMode | null;
+  linked_transaction_id?: string | null;
+  created_at: string;
+  updated_at?: string;
+}

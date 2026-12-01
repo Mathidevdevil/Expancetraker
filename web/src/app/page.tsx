@@ -4,6 +4,7 @@ import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useFinance } from '@/context/finance-context';
 import { formatCurrency, formatFriendlyDate, formatDate } from '@/lib/utils';
+import { calculateLoanSummary, formatInrPaise, formatLoanDateShort } from '@/lib/loan-calculator';
 import { CategoryIcon } from '@/components/category-icon';
 import { EditProfileModal } from '@/components/edit-profile-modal';
 import { QuickAddModal } from '@/components/quick-add-modal';
@@ -18,10 +19,12 @@ import {
   ShieldCheck,
   Calendar,
   Wallet,
+  Landmark,
+  ChevronRight,
 } from 'lucide-react';
 
 export default function DashboardPage() {
-  const { transactions, categories, budgets, trips, currency, userProfile } = useFinance();
+  const { transactions, categories, budgets, trips, loans, loanPayments, currency, userProfile } = useFinance();
   const [isEditProfileOpen, setIsEditProfileOpen] = useState(false);
   const [isVoiceOpen, setIsVoiceOpen] = useState(false);
   const [isManualQuickAddOpen, setIsManualQuickAddOpen] = useState(false);
@@ -257,6 +260,48 @@ export default function DashboardPage() {
           </div>
         </div>
       </div>
+
+      {/* 3b. Loans & EMI Summary Card (only rendered when at least 1 loan exists) */}
+      {loans.length > 0 && (() => {
+        const summaries = loans.map((l) =>
+          calculateLoanSummary(
+            l,
+            loanPayments.filter((p) => p.loan_id === l.id)
+          )
+        );
+        const activeSummaries = summaries.filter((s) => !s.isClosed);
+        const totalOutstandingPaise = activeSummaries.reduce((sum, s) => sum + s.outstandingPaise, 0);
+        const totalEmiPaise = activeSummaries.reduce((sum, s) => sum + s.effectiveEmiPaise, 0);
+        const nextDueDates = activeSummaries
+          .map((s) => s.nextDueDate)
+          .filter((d): d is string => Boolean(d))
+          .sort();
+        const nextDueFormatted = nextDueDates[0] ? formatLoanDateShort(nextDueDates[0]) : 'Settled';
+        return (
+          <Link
+            href="/loans"
+            data-testid="overview-loans-card"
+            className="block p-5 sm:p-6 rounded-3xl fintech-card fintech-card-hover transition-all"
+          >
+            <div className="flex items-center justify-between gap-4">
+              <div className="flex items-center gap-3.5 min-w-0">
+                <div className="w-11 h-11 rounded-2xl bg-[#D4AF6A]/15 text-[#D4AF6A] flex items-center justify-center shrink-0">
+                  <Landmark className="w-5 h-5" />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-xs font-bold uppercase tracking-wider text-[#D4AF6A]">
+                    Loans & EMI
+                  </p>
+                  <p className="text-sm font-semibold text-foreground truncate">
+                    Loans & EMI: {formatInrPaise(totalOutstandingPaise)} outstanding · {formatInrPaise(totalEmiPaise)} EMI this month · next due {nextDueFormatted}
+                  </p>
+                </div>
+              </div>
+              <ChevronRight className="w-5 h-5 text-muted-foreground shrink-0" />
+            </div>
+          </Link>
+        );
+      })()}
 
       {/* 4. Category Spending Donut & Upcoming Trip */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">

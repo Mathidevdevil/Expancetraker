@@ -20,10 +20,12 @@ import {
   ShieldCheck,
   Edit3,
   Mic,
+  Landmark,
+  ChevronRight,
 } from 'lucide-react';
 
 export default function SettingsPage() {
-  const { currency, setCurrencyCode, voiceLanguage, setVoiceLanguage, userProfile, user, isSupabaseLive, isRealtimeConnected } = useFinance();
+  const { currency, setCurrencyCode, voiceLanguage, setVoiceLanguage, autoMarkEmiPaid, setAutoMarkEmiPaid, userProfile, user, isSupabaseLive, isRealtimeConnected } = useFinance();
   const { theme, setTheme } = useTheme();
   const supabase = createClient();
 
@@ -218,6 +220,55 @@ export default function SettingsPage() {
         <p className="text-xs text-muted-foreground leading-relaxed">
           Privacy notice: Speech may be processed by Google or your browser&apos;s speech recognition service. Spendwise never records or stores audio — only the transaction you confirm and save is stored.
         </p>
+      </div>
+
+      {/* Loans & EMI Settings */}
+      <div className="p-7 rounded-3xl fintech-card space-y-4">
+        <Link
+          href="/loans"
+          data-testid="settings-loans-link"
+          className="flex items-center justify-between p-4 -mx-2 rounded-2xl hover:bg-secondary/40 transition-colors"
+        >
+          <div className="flex items-center gap-3.5">
+            <div className="p-3 rounded-2xl bg-[#D4AF6A]/15 text-[#D4AF6A]">
+              <Landmark className="w-5 h-5" />
+            </div>
+            <div>
+              <h2 className="text-base font-bold text-foreground">Loans & EMI</h2>
+              <p className="text-xs text-muted-foreground">
+                Track active loans, monthly EMIs, part-payments & amortization
+              </p>
+            </div>
+          </div>
+          <ChevronRight className="w-5 h-5 text-muted-foreground" />
+        </Link>
+
+        <div className="p-4 rounded-2xl bg-secondary/35 border border-border/50 flex items-center justify-between gap-4">
+          <div>
+            <p className="text-sm font-semibold text-foreground">
+              Auto-mark EMI paid on the due date
+            </p>
+            <p className="text-xs text-muted-foreground">
+              Off by default. Automatically records an expense in Loans & EMI when a due date arrives.
+            </p>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={autoMarkEmiPaid}
+            aria-label="Auto-mark EMI paid on the due date"
+            onClick={() => setAutoMarkEmiPaid(!autoMarkEmiPaid)}
+            className={`relative inline-flex h-7 w-12 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 focus:outline-none ${
+              autoMarkEmiPaid ? 'bg-[#D4AF6A]' : 'bg-secondary border-border'
+            }`}
+          >
+            <span
+              className={`pointer-events-none inline-block h-6 w-6 transform rounded-full bg-white shadow transition duration-200 ${
+                autoMarkEmiPaid ? 'translate-x-5' : 'translate-x-0'
+              }`}
+            />
+          </button>
+        </div>
       </div>
 
       {/* Cloud & Realtime Status */}

@@ -76,3 +76,43 @@ data class TransactionWithDetails(
     val category: CategoryEntity?,
     val trip: TripEntity?
 )
+
+@Serializable
+@Entity(tableName = "loans")
+data class LoanEntity(
+    @PrimaryKey val id: String = UUID.randomUUID().toString(),
+    @SerialName("user_id") val userId: String,
+    val name: String,
+    val lender: String,
+    val type: String = "Personal", // Home, Car, Personal, Education, Credit card EMI, Gold, Other
+    @SerialName("principal_paise") val principalPaise: Long,
+    @SerialName("interest_rate_bps") val interestRateBps: Int,
+    @SerialName("tenure_months") val tenureMonths: Int,
+    @SerialName("start_date") val startDate: String, // YYYY-MM-DD
+    @SerialName("emi_amount_paise") val emiAmountPaise: Long,
+    @SerialName("is_custom_emi") val isCustomEmi: Boolean = false,
+    @SerialName("emi_due_day") val emiDueDay: Int = 5,
+    @SerialName("payment_method") val paymentMethod: String = "bank_transfer",
+    val status: String = "Active", // Active | Closed
+    @SerialName("reminder_enabled") val reminderEnabled: Boolean = false,
+    @SerialName("auto_mark_paid") val autoMarkPaid: Boolean = false,
+    @SerialName("rate_changes_json") val rateChangesJson: String? = null,
+    val notes: String? = null,
+    @SerialName("created_at") val createdAt: String = "",
+    @Transient val syncStatus: SyncStatus = SyncStatus.SYNCED
+)
+
+@Serializable
+@Entity(tableName = "loan_payments")
+data class LoanPaymentEntity(
+    @PrimaryKey val id: String = UUID.randomUUID().toString(),
+    @SerialName("user_id") val userId: String,
+    @SerialName("loan_id") val loanId: String,
+    val date: String, // YYYY-MM-DD
+    @SerialName("amount_paise") val amountPaise: Long,
+    val kind: String = "EMI", // EMI | Part-payment | Foreclosure
+    @SerialName("part_payment_mode") val partPaymentMode: String? = null, // reduce_tenure | reduce_emi
+    @SerialName("linked_transaction_id") val linkedTransactionId: String? = null,
+    @SerialName("created_at") val createdAt: String = "",
+    @Transient val syncStatus: SyncStatus = SyncStatus.SYNCED
+)

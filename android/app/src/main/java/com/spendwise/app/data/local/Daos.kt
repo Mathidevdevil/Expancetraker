@@ -144,3 +144,78 @@ interface TripDao {
     @Query("UPDATE trips SET syncStatus = :status WHERE id = :id")
     suspend fun updateSyncStatus(id: String, status: SyncStatus)
 }
+
+@Dao
+interface LoanDao {
+    @Query("SELECT * FROM loans WHERE syncStatus != 'PENDING_DELETE' ORDER BY createdAt DESC")
+    fun getAllLoans(): Flow<List<LoanEntity>>
+
+    @Query("SELECT * FROM loans WHERE syncStatus != 'PENDING_DELETE'")
+    suspend fun getAllLoansOnce(): List<LoanEntity>
+
+    @Query("SELECT * FROM loans WHERE id = :id LIMIT 1")
+    suspend fun getLoanById(id: String): LoanEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertOrUpdate(loan: LoanEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAll(loans: List<LoanEntity>)
+
+    @Query("UPDATE loans SET syncStatus = 'PENDING_DELETE' WHERE id = :id")
+    suspend fun markForDeletion(id: String)
+
+    @Query("DELETE FROM loans WHERE id = :id")
+    suspend fun deletePermanently(id: String)
+
+    @Query("DELETE FROM loans")
+    suspend fun clearAllLoans()
+
+    @Query("SELECT * FROM loans WHERE syncStatus IN ('PENDING_INSERT', 'PENDING_UPDATE')")
+    suspend fun getPendingSyncLoans(): List<LoanEntity>
+
+    @Query("SELECT * FROM loans WHERE syncStatus = 'PENDING_DELETE'")
+    suspend fun getPendingDeleteLoans(): List<LoanEntity>
+
+    @Query("UPDATE loans SET syncStatus = :status WHERE id = :id")
+    suspend fun updateSyncStatus(id: String, status: SyncStatus)
+}
+
+@Dao
+interface LoanPaymentDao {
+    @Query("SELECT * FROM loan_payments WHERE syncStatus != 'PENDING_DELETE' ORDER BY date DESC, createdAt DESC")
+    fun getAllLoanPayments(): Flow<List<LoanPaymentEntity>>
+
+    @Query("SELECT * FROM loan_payments WHERE syncStatus != 'PENDING_DELETE' AND loanId = :loanId ORDER BY date ASC, createdAt ASC")
+    suspend fun getPaymentsForLoanOnce(loanId: String): List<LoanPaymentEntity>
+
+    @Query("SELECT * FROM loan_payments WHERE linkedTransactionId = :txId LIMIT 1")
+    suspend fun getPaymentByLinkedTransactionId(txId: String): LoanPaymentEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertOrUpdate(payment: LoanPaymentEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAll(payments: List<LoanPaymentEntity>)
+
+    @Query("UPDATE loan_payments SET syncStatus = 'PENDING_DELETE' WHERE id = :id")
+    suspend fun markForDeletion(id: String)
+
+    @Query("DELETE FROM loan_payments WHERE id = :id")
+    suspend fun deletePermanently(id: String)
+
+    @Query("DELETE FROM loan_payments WHERE loanId = :loanId")
+    suspend fun deleteByLoanId(loanId: String)
+
+    @Query("DELETE FROM loan_payments")
+    suspend fun clearAllLoanPayments()
+
+    @Query("SELECT * FROM loan_payments WHERE syncStatus IN ('PENDING_INSERT', 'PENDING_UPDATE')")
+    suspend fun getPendingSyncLoanPayments(): List<LoanPaymentEntity>
+
+    @Query("SELECT * FROM loan_payments WHERE syncStatus = 'PENDING_DELETE'")
+    suspend fun getPendingDeleteLoanPayments(): List<LoanPaymentEntity>
+
+    @Query("UPDATE loan_payments SET syncStatus = :status WHERE id = :id")
+    suspend fun updateSyncStatus(id: String, status: SyncStatus)
+}

@@ -29,6 +29,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.spendwise.app.loans.LoanCalculator
 import com.spendwise.app.ui.components.CategoryIconView
 import com.spendwise.app.ui.components.EditProfileDialog
 import com.spendwise.app.ui.components.glass.GlassCard
@@ -45,6 +46,7 @@ fun DashboardScreen(
     onNavigateToBudgets: () -> Unit,
     onNavigateToTrips: () -> Unit,
     onNavigateToSettings: () -> Unit,
+    onNavigateToLoans: () -> Unit = {},
     isDark: Boolean,
     onToggleTheme: () -> Unit,
     onOpenVoiceEntry: () -> Unit = {}
@@ -353,6 +355,69 @@ fun DashboardScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(28.dp)
+                        )
+                    }
+                }
+            }
+        }
+
+        // 3b. Loans & EMI Summary Card (shown only when at least 1 loan exists)
+        state.loanOverview?.let { loanCard ->
+            item {
+                val colors = MaterialTheme.spendwiseColors
+                val nextDueFormatted = loanCard.nextDueDate?.let { LoanCalculator.formatDateShort(it) } ?: "Settled"
+                GlassCard(
+                    isDark = isDark,
+                    onClick = onNavigateToLoans,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 18.dp, vertical = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = if (isDark) Gold500.copy(alpha = 0.16f) else Plum700.copy(alpha = 0.10f),
+                                modifier = Modifier.size(42.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = Icons.Default.AccountBalance,
+                                        contentDescription = "Loans & EMI",
+                                        tint = colors.accentGoldText,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                            }
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Loans & EMI",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = colors.accentGoldText
+                                )
+                                Text(
+                                    text = "Loans & EMI: ${LoanCalculator.formatInrPaise(loanCard.totalOutstandingPaise)} outstanding · ${LoanCalculator.formatInrPaise(loanCard.totalMonthlyEmiPaise)} EMI this month · next due $nextDueFormatted",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = colors.textPrimary,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                        Icon(
+                            imageVector = Icons.Default.ChevronRight,
+                            contentDescription = "Open Loans & EMI",
+                            tint = colors.textSecondary
                         )
                     }
                 }

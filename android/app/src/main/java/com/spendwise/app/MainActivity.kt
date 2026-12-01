@@ -32,6 +32,10 @@ import com.spendwise.app.ui.components.glass.LiquidGlassBottomBar
 import com.spendwise.app.ui.components.glass.LiquidTabItem
 import com.spendwise.app.ui.dashboard.DashboardScreen
 import com.spendwise.app.ui.dashboard.DashboardViewModel
+import com.spendwise.app.ui.loans.EmiCalculatorScreen
+import com.spendwise.app.ui.loans.LoanDetailScreen
+import com.spendwise.app.ui.loans.LoansScreen
+import com.spendwise.app.ui.loans.LoansViewModel
 import com.spendwise.app.ui.reports.ReportsScreen
 import com.spendwise.app.ui.reports.ReportsViewModel
 import com.spendwise.app.ui.settings.SettingsScreen
@@ -51,6 +55,11 @@ sealed class Screen(val route: String, val title: String, val icon: ImageVector)
     object Categories : Screen("categories", "Categories", Icons.Default.Sell)
     object Reports : Screen("reports", "Analytics", Icons.Default.BarChart)
     object Settings : Screen("settings", "Settings", Icons.Default.Settings)
+    object Loans : Screen("loans", "Loans & EMI", Icons.Default.AccountBalance)
+    object LoanDetail : Screen("loan_detail/{loanId}", "Loan Details", Icons.Default.AccountBalance) {
+        fun route(loanId: String) = "loan_detail/$loanId"
+    }
+    object EmiCalculator : Screen("emi_calculator", "EMI Calculator", Icons.Default.Calculate)
     object Auth : Screen("auth", "Auth", Icons.Default.Lock)
 }
 
@@ -60,6 +69,10 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContent {
             val dashboardViewModel: DashboardViewModel = hiltViewModel()
+            val openRoute = intent?.getStringExtra("open_route")
+            LaunchedEffect(Unit) {
+                dashboardViewModel.initLoansSideEffects(applicationContext)
+            }
             val themeMode by dashboardViewModel.themeMode.collectAsState()
             val isSystemDark = isSystemInDarkTheme()
             val isDark = when (themeMode) {
@@ -68,7 +81,11 @@ class MainActivity : ComponentActivity() {
                 else -> isSystemDark
             }
             SpendwiseTheme(darkTheme = isDark) {
-                MainAppScaffold(dashboardViewModel = dashboardViewModel, isDark = isDark)
+                MainAppScaffold(
+                    dashboardViewModel = dashboardViewModel,
+                    isDark = isDark,
+                    initialNotificationRoute = openRoute
+                )
             }
         }
     }
@@ -77,11 +94,18 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun MainAppScaffold(
     dashboardViewModel: DashboardViewModel,
-    isDark: Boolean
+    isDark: Boolean,
+    initialNotificationRoute: String? = null
 ) {
     val navController = rememberNavController()
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route
+
+    LaunchedEffect(initialNotificationRoute) {
+        if (initialNotificationRoute == Screen.Loans.route && dashboardViewModel.isLoggedIn) {
+            navController.navigate(Screen.Loans.route)
+        }
+    }
 
     var isQuickAddOpen by remember { mutableStateOf(false) }
     var isVoiceEntryOpen by remember { mutableStateOf(false) }
@@ -137,6 +161,7 @@ fun MainAppScaffold(
                         onNavigateToBudgets = { navController.navigate(Screen.Budgets.route) },
                         onNavigateToTrips = { navController.navigate(Screen.Trips.route) },
                         onNavigateToSettings = { navController.navigate(Screen.Settings.route) },
+                        onNavigateToLoans = { navController.navigate(Screen.Loans.route) },
                         isDark = isDark,
                         onToggleTheme = {
                             dashboardViewModel.setThemeMode(if (isDark) "light" else "dark")
@@ -185,12 +210,41 @@ fun MainAppScaffold(
                         viewModel = vm,
                         onBack = { navController.popBackStack() },
                         onNavigateToCategories = { navController.navigate(Screen.Categories.route) },
+                        onNavigateToLoans = { navController.navigate(Screen.Loans.route) },
                         isDark = isDark,
                         onLogout = {
                             dashboardViewModel.logout()
                             navController.navigate(Screen.Auth.route) {
                                 popUpTo(0) { inclusive = true }
                             }
+                        }
+                    )
+                }
+                composable(Screen.Loans.route) {
+                    val vm: LoansViewModel = hiltViewModel()
+                    LoansScreen(
+                        viewModel = vm,
+                        onBack = { navController.popBackStack() },
+                        onOpenLoanDetail = { id -> navController.navigate(Screen.LoanDetail.route(id)) },
+                        onOpenCalculator = { navController.navigate(Screen.EmiCalculator.route) }
+                    )
+                }
+                composable(Screen.LoanDetail.route) { entry ->
+                    val loanId = entry.arguments?.getString("loanId") ?: ""
+                    val vm: LoansViewModel = hiltViewModel()
+                    LoanDetailScreen(
+                        loanId = loanId,
+                        viewModel = vm,
+                        onBack = { navController.popBackStack() }
+                    )
+                }
+                composable(Screen.EmiCalculator.route) {
+                    val vm: LoansViewModel = hiltViewModel()
+                    EmiCalculatorScreen(
+                        viewModel = vm,
+                        onBack = { navController.popBackStack() },
+                        onLoanSaved = {
+                            navController.popBackStack(Screen.Loans.route, inclusive = false)
                         }
                     )
                 }

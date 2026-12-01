@@ -12,6 +12,7 @@ export const DEFAULT_CATEGORIES: Category[] = [
   { id: 'cat-groc', user_id: null, name: 'Groceries', type: 'expense', icon: 'ShoppingCart', color: '#84CC16', is_default: true, created_at: new Date().toISOString() },
   { id: 'cat-edu', user_id: null, name: 'Education', type: 'expense', icon: 'GraduationCap', color: '#6366F1', is_default: true, created_at: new Date().toISOString() },
   { id: 'cat-other-exp', user_id: null, name: 'Other Expense', type: 'expense', icon: 'MoreHorizontal', color: '#64748B', is_default: true, created_at: new Date().toISOString() },
+  { id: 'cat-loans-emi', user_id: null, name: 'Loans & EMI', type: 'expense', icon: 'Landmark', color: '#D4AF6A', is_default: true, created_at: new Date().toISOString() },
   // Income
   { id: 'cat-sal', user_id: null, name: 'Salary', type: 'income', icon: 'Briefcase', color: '#10B981', is_default: true, created_at: new Date().toISOString() },
   { id: 'cat-inv', user_id: null, name: 'Investment', type: 'income', icon: 'TrendingUp', color: '#059669', is_default: true, created_at: new Date().toISOString() },

@@ -9,6 +9,11 @@ import com.spendwise.app.data.remote.UpdateDownloadState
 import com.spendwise.app.data.remote.UpdateManager
 import com.spendwise.app.data.repository.FinanceRepository
 import com.spendwise.app.data.repository.UserProfile
+import com.spendwise.app.loans.LoanCalcInput
+import com.spendwise.app.loans.LoanCalcPayment
+import com.spendwise.app.loans.LoanCalculator
+import com.spendwise.app.loans.LoanReminderWorker
+import com.spendwise.app.ui.loans.LoansViewModel
 import com.spendwise.app.voice.ParsedVoiceTransaction
 import com.spendwise.app.voice.VoiceTransactionParser
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -32,6 +37,13 @@ data class BudgetAlert(
     val isExceeded: Boolean
 )
 
+data class LoanOverviewCardState(
+    val totalOutstandingPaise: Long,
+    val totalMonthlyEmiPaise: Long,
+    val nextDueDate: String?,
+    val loanCount: Int
+)
+
 data class DashboardUiState(
     val totalBalance: Double = 0.0,
     val monthlyIncome: Double = 0.0,
@@ -42,7 +54,8 @@ data class DashboardUiState(
     val activeTrips: List<TripEntity> = emptyList(),
     val budgetAlerts: List<BudgetAlert> = emptyList(),
     val categories: List<CategoryEntity> = emptyList(),
-    val userProfile: UserProfile = UserProfile()
+    val userProfile: UserProfile = UserProfile(),
+    val loanOverview: LoanOverviewCardState? = null
 )
 
 @HiltViewModel
@@ -140,7 +153,7 @@ class DashboardViewModel @Inject constructor(
                     }
                 }
 
-                DashboardUiState(
+                val baseState = DashboardUiState(
                     totalBalance = balance,
                     monthlyIncome = income,
                     monthlyExpense = expense,
@@ -152,8 +165,64 @@ class DashboardViewModel @Inject constructor(
                     categories = cats,
                     userProfile = profile
                 )
+                baseState
+            }.combine(
+                combine(repository.allLoans, repository.allLoanPayments) { loans, pays -> loans to pays }
+            ) { baseState, (loans, pays) ->
+                if (loans.isEmpty()) {
+                    baseState.copy(loanOverview = null)
+                } else {
+                    val today = java.time.LocalDate.now()
+                    val paysByLoan = pays.groupBy { it.loanId }
+                    val summaries = loans.map { loan ->
+                        val loanPays = paysByLoan[loan.id].orEmpty().map {
+                            LoanCalcPayment(it.id, it.date, it.amountPaise, it.kind, it.partPaymentMode, it.linkedTransactionId)
+                        }
+                        LoanCalculator.calculateSummary(
+                            loan = LoanCalcInput(
+                                id = loan.id,
+                                name = loan.name,
+                                lender = loan.lender,
+                                type = loan.type,
+                                principalPaise = loan.principalPaise,
+                                interestRateBps = loan.interestRateBps,
+                                tenureMonths = loan.tenureMonths,
+                                startDate = loan.startDate,
+                                emiAmountPaise = loan.emiAmountPaise,
+                                isCustomEmi = loan.isCustomEmi,
+                                emiDueDay = loan.emiDueDay,
+                                status = loan.status,
+                                rateChanges = LoansViewModel.decodeRateChanges(loan.rateChangesJson)
+                            ),
+                            payments = loanPays,
+                            today = today
+                        )
+                    }
+                    val activeSummaries = summaries.filter { !it.isClosed }
+                    val totalOutstanding = activeSummaries.sumOf { it.outstandingPaise }
+                    val totalEmi = activeSummaries.sumOf { it.effectiveEmiPaise }
+                    val nextDue = activeSummaries.mapNotNull { it.nextDueDate }.minOrNull()
+                    baseState.copy(
+                        loanOverview = LoanOverviewCardState(
+                            totalOutstandingPaise = totalOutstanding,
+                            totalMonthlyEmiPaise = totalEmi,
+                            nextDueDate = nextDue,
+                            loanCount = loans.size
+                        )
+                    )
+                }
             }.collect { state ->
                 _uiState.value = state
+            }
+        }
+    }
+
+    fun initLoansSideEffects(appContext: android.content.Context) {
+        viewModelScope.launch {
+            repository.autoMarkDueEmisIfEnabled()
+            val loans = repository.allLoans.first()
+            if (loans.any { it.reminderEnabled }) {
+                LoanReminderWorker.scheduleDaily9Am(appContext)
             }
         }
     }

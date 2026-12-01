@@ -2,6 +2,7 @@ package com.spendwise.app.data.local
 
 import android.content.Context
 import androidx.room.*
+import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.spendwise.app.data.model.*
 import kotlinx.coroutines.CoroutineScope
@@ -23,9 +24,11 @@ class Converters {
         CategoryEntity::class,
         TransactionEntity::class,
         BudgetEntity::class,
-        TripEntity::class
+        TripEntity::class,
+        LoanEntity::class,
+        LoanPaymentEntity::class
     ],
-    version = 1,
+    version = 2,
     exportSchema = false
 )
 @TypeConverters(Converters::class)
@@ -34,10 +37,67 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun transactionDao(): TransactionDao
     abstract fun budgetDao(): BudgetDao
     abstract fun tripDao(): TripDao
+    abstract fun loanDao(): LoanDao
+    abstract fun loanPaymentDao(): LoanPaymentDao
 
     companion object {
         @Volatile
         private var INSTANCE: AppDatabase? = null
+
+        val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `loans` (
+                        `id` TEXT NOT NULL,
+                        `userId` TEXT NOT NULL,
+                        `name` TEXT NOT NULL,
+                        `lender` TEXT NOT NULL,
+                        `type` TEXT NOT NULL,
+                        `principalPaise` INTEGER NOT NULL,
+                        `interestRateBps` INTEGER NOT NULL,
+                        `tenureMonths` INTEGER NOT NULL,
+                        `startDate` TEXT NOT NULL,
+                        `emiAmountPaise` INTEGER NOT NULL,
+                        `isCustomEmi` INTEGER NOT NULL,
+                        `emiDueDay` INTEGER NOT NULL,
+                        `paymentMethod` TEXT NOT NULL,
+                        `status` TEXT NOT NULL,
+                        `reminderEnabled` INTEGER NOT NULL,
+                        `autoMarkPaid` INTEGER NOT NULL,
+                        `rateChangesJson` TEXT,
+                        `notes` TEXT,
+                        `createdAt` TEXT NOT NULL,
+                        `syncStatus` TEXT NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `loan_payments` (
+                        `id` TEXT NOT NULL,
+                        `userId` TEXT NOT NULL,
+                        `loanId` TEXT NOT NULL,
+                        `date` TEXT NOT NULL,
+                        `amountPaise` INTEGER NOT NULL,
+                        `kind` TEXT NOT NULL,
+                        `partPaymentMode` TEXT,
+                        `linkedTransactionId` TEXT,
+                        `createdAt` TEXT NOT NULL,
+                        `syncStatus` TEXT NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    INSERT OR IGNORE INTO `categories` (`id`, `userId`, `name`, `type`, `icon`, `color`, `isDefault`, `createdAt`, `syncStatus`)
+                    VALUES ('cat-loans-emi', NULL, 'Loans & EMI', 'expense', 'Landmark', '#D4AF6A', 1, '', 'SYNCED')
+                    """.trimIndent()
+                )
+            }
+        }
 
         fun getDatabase(context: Context, scope: CoroutineScope): AppDatabase {
             return INSTANCE ?: synchronized(this) {
@@ -46,6 +106,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "spendwise_db"
                 )
+                .addMigrations(MIGRATION_1_2)
                 .addCallback(DatabaseCallback(scope))
                 .fallbackToDestructiveMigration()
                 .build()
@@ -85,7 +146,8 @@ abstract class AppDatabase : RoomDatabase() {
                 CategoryEntity(id = "cat-inv", name = "Investment", type = "income", icon = "TrendingUp", color = "#059669", isDefault = true),
                 CategoryEntity(id = "cat-free", name = "Freelance", type = "income", icon = "Laptop", color = "#34D399", isDefault = true),
                 CategoryEntity(id = "cat-gift", name = "Gift / Bonus", type = "income", icon = "Gift", color = "#2DD4BF", isDefault = true),
-                CategoryEntity(id = "cat-other-inc", name = "Other Income", type = "income", icon = "PlusCircle", color = "#14B8A6", isDefault = true)
+                CategoryEntity(id = "cat-other-inc", name = "Other Income", type = "income", icon = "PlusCircle", color = "#14B8A6", isDefault = true),
+                CategoryEntity(id = "cat-loans-emi", name = "Loans & EMI", type = "expense", icon = "Landmark", color = "#D4AF6A", isDefault = true)
             )
             dao.insertAll(defaults)
         }

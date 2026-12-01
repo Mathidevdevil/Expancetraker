@@ -60,6 +60,7 @@ fun getIconVector(name: String): ImageVector {
         "fuel" -> Icons.Default.LocalGasStation
         "phone" -> Icons.Default.Phone
         "wifi" -> Icons.Default.Wifi
+        "landmark", "loans & emi" -> Icons.Default.AccountBalance
         else -> Icons.Default.Sell
     }
 }
