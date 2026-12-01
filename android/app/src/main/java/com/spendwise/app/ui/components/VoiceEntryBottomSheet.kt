@@ -934,12 +934,15 @@ fun VoiceEntryBottomSheet(
                             isDark = isDark,
                             modifier = Modifier.weight(1f)
                         )
+                        var isSavingVoice by remember { mutableStateOf(false) }
                         GlassGradientButton(
                             text = "Save",
                             onClick = {
+                                if (isSavingVoice) return@GlassGradientButton
                                 val amt = amountText.toDoubleOrNull()
                                 val txType = selectedType
                                 if (amt != null && amt > 0.0 && txType != null) {
+                                    isSavingVoice = true
                                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                     onSaveTransaction(
                                         amt,
@@ -952,7 +955,7 @@ fun VoiceEntryBottomSheet(
                                 }
                             },
                             isDark = isDark,
-                            enabled = !missingType && !missingAmount,
+                            enabled = !missingType && !missingAmount && !isSavingVoice,
                             modifier = Modifier.weight(1.2f)
                         )
                     }

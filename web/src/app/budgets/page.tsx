@@ -3,6 +3,7 @@
 import React, { useState, useMemo } from 'react';
 import { useFinance } from '@/context/finance-context';
 import { formatCurrency } from '@/lib/utils';
+import { computeBudgetSpendingByCategory } from '@/lib/finance-math';
 import { CategoryIcon } from '@/components/category-icon';
 import { Modal } from '@/components/ui/modal';
 import {
@@ -31,15 +32,7 @@ export default function BudgetsPage() {
   const budgetStats = useMemo(() => {
     const monthBudgets = budgets.filter((b) => b.month === selectedMonth && b.year === selectedYear);
 
-    const expenseMap = new Map<string, number>();
-    transactions.forEach((tx) => {
-      if (tx.type === 'expense' && tx.category_id) {
-        const txDate = new Date(tx.date);
-        if (txDate.getMonth() + 1 === selectedMonth && txDate.getFullYear() === selectedYear) {
-          expenseMap.set(tx.category_id, (expenseMap.get(tx.category_id) || 0) + tx.amount);
-        }
-      }
-    });
+    const expenseMap = computeBudgetSpendingByCategory(transactions, selectedYear, selectedMonth);
 
     const items = monthBudgets.map((b) => {
       const cat = categories.find((c) => c.id === b.category_id);

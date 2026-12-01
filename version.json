@@ -1,7 +1,7 @@
 {
-  "version_code": 14,
-  "version_name": "1.2.0",
-  "apk_url": "https://raw.githubusercontent.com/Mathidevdevil/Expancetraker/main/release/spendwise-v1.2.0.apk",
-  "changelog": "• New EMI & Loans tracker: home dashboard card, reducing-balance amortization schedule & loan-free date\n• Track part-payments (Reduce Tenure / Reduce EMI) with interest saved preview, floating rates & foreclosure\n• One-tap Mark EMI Paid creates linked Loans & EMI expense transactions with automatic undo support\n• Standalone interactive EMI Calculator with What-If prepayment & 9:00 AM WorkManager EMI reminders",
+  "version_code": 15,
+  "version_name": "1.2.1",
+  "apk_url": "https://raw.githubusercontent.com/Mathidevdevil/Expancetraker/main/release/spendwise-v1.2.1.apk",
+  "changelog": "• Fixed double-counting on Web Realtime inserts & rapid double-tap saves on Android and Web\n• Exact integer-paise income, expense, net balance, budget, trip, and 6-month chart calculations across all screens\n• Fixed timezone date shift & cross-year month collision in Analytics 6-month cashflow history\n• Improved Android–Supabase sync reconciliation so remote deletions & offline deletes stay consistent",
   "is_mandatory": false
 }

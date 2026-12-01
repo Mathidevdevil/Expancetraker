@@ -3,6 +3,7 @@
 import React, { useState, useMemo } from 'react';
 import { useFinance } from '@/context/finance-context';
 import { formatCurrency, formatFriendlyDate, formatDate } from '@/lib/utils';
+import { computeTotals } from '@/lib/finance-math';
 import { Modal } from '@/components/ui/modal';
 import { Trip } from '@/types/database';
 import {
@@ -34,9 +35,7 @@ export default function TripsPage() {
     if (!selectedTrip) return null;
 
     const tripTxs = transactions.filter((t) => t.trip_id === selectedTrip.id);
-    const totalSpent = tripTxs
-      .filter((t) => t.type === 'expense')
-      .reduce((sum, t) => sum + t.amount, 0);
+    const totalSpent = computeTotals(tripTxs).expense;
 
     const start = new Date(selectedTrip.start_date);
     const end = new Date(selectedTrip.end_date);

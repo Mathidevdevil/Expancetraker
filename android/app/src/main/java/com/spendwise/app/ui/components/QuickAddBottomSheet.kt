@@ -724,6 +724,7 @@ fun QuickAddBottomSheet(
             // Submit Button
             val parsedAmount = amountText.toDoubleOrNull()
             val canSave = parsedAmount != null && parsedAmount > 0.0
+            var isSubmitting by remember { mutableStateOf(false) }
             GlassGradientButton(
                 text = if (initialTransaction != null) {
                     "Save Changes"
@@ -731,10 +732,12 @@ fun QuickAddBottomSheet(
                     if (isIncome) "Save Income" else "Save Expense"
                 },
                 onClick = {
+                    if (isSubmitting) return@GlassGradientButton
                     val amount = amountText.toDoubleOrNull()
                     if (amount == null || amount <= 0.0) {
                         amountError = "Please enter an amount greater than 0."
                     } else {
+                        isSubmitting = true
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         onSave(
                             amount,
@@ -747,7 +750,7 @@ fun QuickAddBottomSheet(
                         )
                     }
                 },
-                enabled = canSave,
+                enabled = canSave && !isSubmitting,
                 modifier = Modifier.fillMaxWidth()
             )
 

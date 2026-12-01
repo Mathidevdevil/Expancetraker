@@ -3,6 +3,7 @@
 import React, { useState, useMemo } from 'react';
 import { useFinance } from '@/context/finance-context';
 import { formatCurrency, formatFriendlyDate, formatDate } from '@/lib/utils';
+import { computeTotals, parseIsoDateParts } from '@/lib/finance-math';
 import { CategoryIcon } from '@/components/category-icon';
 import { QuickAddModal } from '@/components/quick-add-modal';
 import { ExportModal } from '@/components/export-modal';
@@ -35,7 +36,7 @@ export default function TransactionsPage() {
   // Filter transactions
   const filteredTransactions = useMemo(() => {
     const now = new Date();
-    const currentMonth = now.getMonth();
+    const currentMonth = now.getMonth() + 1;
     const currentYear = now.getFullYear();
 
     return transactions.filter((tx) => {
@@ -44,13 +45,14 @@ export default function TransactionsPage() {
       if (selectedTripId !== 'all' && tx.trip_id !== selectedTripId) return false;
 
       if (dateFilter !== 'all') {
-        const txDate = new Date(tx.date);
+        const parts = parseIsoDateParts(tx.date);
+        if (!parts) return false;
         if (dateFilter === 'this_month') {
-          if (txDate.getMonth() !== currentMonth || txDate.getFullYear() !== currentYear) return false;
+          if (parts.month !== currentMonth || parts.year !== currentYear) return false;
         } else if (dateFilter === 'last_month') {
-          const lastMonth = currentMonth === 0 ? 11 : currentMonth - 1;
-          const lastMonthYear = currentMonth === 0 ? currentYear - 1 : currentYear;
-          if (txDate.getMonth() !== lastMonth || txDate.getFullYear() !== lastMonthYear) return false;
+          const lastMonth = currentMonth === 1 ? 12 : currentMonth - 1;
+          const lastMonthYear = currentMonth === 1 ? currentYear - 1 : currentYear;
+          if (parts.month !== lastMonth || parts.year !== lastMonthYear) return false;
         }
       }
 
@@ -80,12 +82,8 @@ export default function TransactionsPage() {
     return groups;
   }, [filteredTransactions]);
 
-  const totalFilteredExpense = useMemo(() => {
-    return filteredTransactions.filter((t) => t.type === 'expense').reduce((sum, t) => sum + t.amount, 0);
-  }, [filteredTransactions]);
-
-  const totalFilteredIncome = useMemo(() => {
-    return filteredTransactions.filter((t) => t.type === 'income').reduce((sum, t) => sum + t.amount, 0);
+  const { income: totalFilteredIncome, expense: totalFilteredExpense } = useMemo(() => {
+    return computeTotals(filteredTransactions);
   }, [filteredTransactions]);
 
   return (

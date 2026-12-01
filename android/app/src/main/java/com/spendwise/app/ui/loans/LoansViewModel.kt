@@ -91,7 +91,11 @@ class LoansViewModel @Inject constructor(
         val totalMonthlyEmi = activeItems.sumOf { it.summary.effectiveEmiPaise }
 
         val monthlyIncomeRupees = txDetails
-            .filter { it.transaction.type == "income" && it.transaction.date.startsWith(monthPrefix) }
+            .distinctBy { it.transaction.id }
+            .filter {
+                it.transaction.type.trim().equals("income", ignoreCase = true) &&
+                    it.transaction.date.startsWith(monthPrefix)
+            }
             .sumOf { it.transaction.amount }
         val monthlyIncomePaise = Math.round(monthlyIncomeRupees * 100.0)
         val emiPct = if (monthlyIncomePaise > 0L) {
@@ -141,14 +145,22 @@ class LoansViewModel @Inject constructor(
         }
     }
 
+    private val inFlightPaymentKeys = java.util.Collections.synchronizedSet(mutableSetOf<String>())
+
     fun markEmiPaid(
         loan: LoanEntity,
         amountPaise: Long,
         date: String = LocalDate.now().toString(),
         paymentMethod: String = loan.paymentMethod
     ) {
+        val key = "${loan.id}|$date|$amountPaise"
+        if (!inFlightPaymentKeys.add(key)) return
         viewModelScope.launch {
-            repository.markEmiPaid(loan, amountPaise, date, paymentMethod)
+            try {
+                repository.markEmiPaid(loan, amountPaise, date, paymentMethod)
+            } finally {
+                inFlightPaymentKeys.remove(key)
+            }
         }
     }
 

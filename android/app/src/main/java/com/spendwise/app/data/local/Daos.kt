@@ -75,6 +75,12 @@ interface TransactionDao {
     @Query("SELECT * FROM transactions WHERE syncStatus = 'PENDING_DELETE'")
     suspend fun getPendingDeleteTransactions(): List<TransactionEntity>
 
+    @Query("SELECT id FROM transactions WHERE syncStatus = 'SYNCED'")
+    suspend fun getSyncedIds(): List<String>
+
+    @Query("DELETE FROM transactions WHERE syncStatus = 'SYNCED' AND id IN (:ids)")
+    suspend fun deleteSyncedByIds(ids: List<String>)
+
     @Query("UPDATE transactions SET syncStatus = :status WHERE id = :id")
     suspend fun updateSyncStatus(id: String, status: SyncStatus)
 }
@@ -108,6 +114,12 @@ interface BudgetDao {
     @Query("SELECT * FROM budgets WHERE syncStatus = 'PENDING_DELETE'")
     suspend fun getPendingDeleteBudgets(): List<BudgetEntity>
 
+    @Query("SELECT id FROM budgets WHERE syncStatus = 'SYNCED'")
+    suspend fun getSyncedIds(): List<String>
+
+    @Query("DELETE FROM budgets WHERE syncStatus = 'SYNCED' AND id IN (:ids)")
+    suspend fun deleteSyncedByIds(ids: List<String>)
+
     @Query("UPDATE budgets SET syncStatus = :status WHERE id = :id")
     suspend fun updateSyncStatus(id: String, status: SyncStatus)
 }
@@ -140,6 +152,12 @@ interface TripDao {
 
     @Query("SELECT * FROM trips WHERE syncStatus = 'PENDING_DELETE'")
     suspend fun getPendingDeleteTrips(): List<TripEntity>
+
+    @Query("SELECT id FROM trips WHERE syncStatus = 'SYNCED'")
+    suspend fun getSyncedIds(): List<String>
+
+    @Query("DELETE FROM trips WHERE syncStatus = 'SYNCED' AND id IN (:ids)")
+    suspend fun deleteSyncedByIds(ids: List<String>)
 
     @Query("UPDATE trips SET syncStatus = :status WHERE id = :id")
     suspend fun updateSyncStatus(id: String, status: SyncStatus)
@@ -176,6 +194,12 @@ interface LoanDao {
 
     @Query("SELECT * FROM loans WHERE syncStatus = 'PENDING_DELETE'")
     suspend fun getPendingDeleteLoans(): List<LoanEntity>
+
+    @Query("SELECT id FROM loans WHERE syncStatus = 'SYNCED'")
+    suspend fun getSyncedIds(): List<String>
+
+    @Query("DELETE FROM loans WHERE syncStatus = 'SYNCED' AND id IN (:ids)")
+    suspend fun deleteSyncedByIds(ids: List<String>)
 
     @Query("UPDATE loans SET syncStatus = :status WHERE id = :id")
     suspend fun updateSyncStatus(id: String, status: SyncStatus)
@@ -215,6 +239,12 @@ interface LoanPaymentDao {
 
     @Query("SELECT * FROM loan_payments WHERE syncStatus = 'PENDING_DELETE'")
     suspend fun getPendingDeleteLoanPayments(): List<LoanPaymentEntity>
+
+    @Query("SELECT id FROM loan_payments WHERE syncStatus = 'SYNCED'")
+    suspend fun getSyncedIds(): List<String>
+
+    @Query("DELETE FROM loan_payments WHERE syncStatus = 'SYNCED' AND id IN (:ids)")
+    suspend fun deleteSyncedByIds(ids: List<String>)
 
     @Query("UPDATE loan_payments SET syncStatus = :status WHERE id = :id")
     suspend fun updateSyncStatus(id: String, status: SyncStatus)

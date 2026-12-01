@@ -33,6 +33,7 @@ import com.spendwise.app.ui.components.glass.GlassRow
 import com.spendwise.app.ui.components.glass.GlassSecondaryButton
 import com.spendwise.app.ui.theme.*
 import com.spendwise.app.util.CurrencyFormatter
+import com.spendwise.app.util.FinanceCalculator
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
@@ -63,8 +64,8 @@ class TripsViewModel @Inject constructor(
         repository.transactionsWithDetails
     ) { trips, txs ->
         val tripStats = trips.map { trip ->
-            val tripTxs = txs.filter { it.transaction.tripId == trip.id && it.transaction.type == "expense" }
-            val spent = tripTxs.sumOf { it.transaction.amount }
+            val rawEntities = txs.map { it.transaction }
+            val spent = FinanceCalculator.computeTripSpent(rawEntities, trip.id)
 
             val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.US)
             val days = runCatching {

@@ -3,6 +3,14 @@
 import React, { useMemo, useState } from 'react';
 import { useFinance } from '@/context/finance-context';
 import { formatCurrency } from '@/lib/utils';
+import {
+  computeMonthlyFlow6Months,
+  computeTotals,
+  deduplicateById,
+  fromPaise,
+  normalizeTransactionType,
+  toPaise,
+} from '@/lib/finance-math';
 import { CategoryIcon } from '@/components/category-icon';
 import { ExportModal } from '@/components/export-modal';
 import {
@@ -17,30 +25,7 @@ export default function ReportsPage() {
   const [isExportModalOpen, setIsExportModalOpen] = useState(false);
 
   const monthlyFlow = useMemo(() => {
-    const map = new Map<string, { monthKey: string; label: string; income: number; expense: number }>();
-
-    const now = new Date();
-    for (let i = 5; i >= 0; i--) {
-      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
-      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-      const label = d.toLocaleString('default', { month: 'short' });
-      map.set(key, { monthKey: key, label, income: 0, expense: 0 });
-    }
-
-    transactions.forEach((tx) => {
-      const txDate = new Date(tx.date);
-      const key = `${txDate.getFullYear()}-${String(txDate.getMonth() + 1).padStart(2, '0')}`;
-      if (map.has(key)) {
-        const item = map.get(key)!;
-        if (tx.type === 'income') {
-          item.income += tx.amount;
-        } else {
-          item.expense += tx.amount;
-        }
-      }
-    });
-
-    return Array.from(map.values());
+    return computeMonthlyFlow6Months(transactions);
   }, [transactions]);
 
   const maxFlowValue = useMemo(() => {
@@ -53,37 +38,34 @@ export default function ReportsPage() {
   }, [monthlyFlow]);
 
   const categorySummary = useMemo(() => {
-    const spendingMap = new Map<string, number>();
-    let totalExpense = 0;
+    const spendingPaiseMap = new Map<string, number>();
+    let totalExpensePaise = 0;
 
-    transactions.forEach((tx) => {
-      if (tx.type === 'expense' && tx.category_id) {
-        spendingMap.set(tx.category_id, (spendingMap.get(tx.category_id) || 0) + tx.amount);
-        totalExpense += tx.amount;
+    deduplicateById(transactions).forEach((tx) => {
+      const paise = toPaise(Number(tx.amount));
+      if (normalizeTransactionType(tx.type) === 'expense' && tx.category_id && paise > 0) {
+        spendingPaiseMap.set(tx.category_id, (spendingPaiseMap.get(tx.category_id) || 0) + paise);
+        totalExpensePaise += paise;
       }
     });
 
-    return Array.from(spendingMap.entries())
-      .map(([catId, amount]) => {
+    return Array.from(spendingPaiseMap.entries())
+      .map(([catId, catPaise]) => {
         const cat = categories.find((c) => c.id === catId);
         return {
           id: catId,
           name: cat?.name || 'Uncategorized',
           color: cat?.color || '#6366F1',
           icon: cat?.icon || 'Tag',
-          amount,
-          percentage: totalExpense > 0 ? (amount / totalExpense) * 100 : 0,
+          amount: fromPaise(catPaise),
+          percentage: totalExpensePaise > 0 ? (catPaise / totalExpensePaise) * 100 : 0,
         };
       })
       .sort((a, b) => b.amount - a.amount);
   }, [transactions, categories]);
 
-  const totalAllIncome = useMemo(() => {
-    return transactions.filter((t) => t.type === 'income').reduce((sum, t) => sum + t.amount, 0);
-  }, [transactions]);
-
-  const totalAllExpense = useMemo(() => {
-    return transactions.filter((t) => t.type === 'expense').reduce((sum, t) => sum + t.amount, 0);
+  const { income: totalAllIncome, expense: totalAllExpense } = useMemo(() => {
+    return computeTotals(transactions);
   }, [transactions]);
 
   const savingsRate = totalAllIncome > 0 ? ((totalAllIncome - totalAllExpense) / totalAllIncome) * 100 : 0;

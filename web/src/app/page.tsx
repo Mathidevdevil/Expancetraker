@@ -4,6 +4,7 @@ import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useFinance } from '@/context/finance-context';
 import { formatCurrency, formatFriendlyDate, formatDate } from '@/lib/utils';
+import { computeDashboardSummary } from '@/lib/finance-math';
 import { calculateLoanSummary, formatInrPaise, formatLoanDateShort } from '@/lib/loan-calculator';
 import { CategoryIcon } from '@/components/category-icon';
 import { EditProfileModal } from '@/components/edit-profile-modal';
@@ -33,7 +34,7 @@ export default function DashboardPage() {
   const currentMonth = currentDate.getMonth() + 1;
   const currentYear = currentDate.getFullYear();
 
-  // Statistics calculation
+  // Statistics calculation (exact integer paise, calendar-date safe)
   const {
     totalBalance,
     monthlyIncome,
@@ -41,44 +42,12 @@ export default function DashboardPage() {
     categorySpending,
     groupedTransactions,
   } = useMemo(() => {
-    let balance = 0;
-    let mIncome = 0;
-    let mExpense = 0;
-    const spendingMap = new Map<string, number>();
-
-    transactions.forEach((tx) => {
-      if (tx.type === 'income') {
-        balance += tx.amount;
-      } else {
-        balance -= tx.amount;
-      }
-
-      const txDate = new Date(tx.date);
-      if (txDate.getMonth() + 1 === currentMonth && txDate.getFullYear() === currentYear) {
-        if (tx.type === 'income') {
-          mIncome += tx.amount;
-        } else {
-          mExpense += tx.amount;
-          if (tx.category_id) {
-            spendingMap.set(tx.category_id, (spendingMap.get(tx.category_id) || 0) + tx.amount);
-          }
-        }
-      }
-    });
-
-    const categoryList = Array.from(spendingMap.entries())
-      .map(([catId, amount]) => {
-        const cat = categories.find((c) => c.id === catId);
-        return {
-          id: catId,
-          name: cat?.name || 'Uncategorized',
-          color: cat?.color || '#6366F1',
-          icon: cat?.icon || 'Tag',
-          amount,
-          percentage: mExpense > 0 ? (amount / mExpense) * 100 : 0,
-        };
-      })
-      .sort((a, b) => b.amount - a.amount);
+    const summary = computeDashboardSummary(
+      transactions,
+      categories,
+      currentYear,
+      currentMonth
+    );
 
     // Group recent transactions by friendly date
     const recent = transactions.slice(0, 10);
@@ -90,10 +59,10 @@ export default function DashboardPage() {
     });
 
     return {
-      totalBalance: balance,
-      monthlyIncome: mIncome,
-      monthlyExpense: mExpense,
-      categorySpending: categoryList,
+      totalBalance: summary.totalBalance,
+      monthlyIncome: summary.monthlyIncome,
+      monthlyExpense: summary.monthlyExpense,
+      categorySpending: summary.categorySpending,
       groupedTransactions: groups,
     };
   }, [transactions, categories, currentMonth, currentYear]);

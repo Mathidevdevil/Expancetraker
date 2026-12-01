@@ -33,9 +33,10 @@ import com.spendwise.app.data.repository.FinanceRepository
 import com.spendwise.app.ui.components.CategoryIconView
 import com.spendwise.app.ui.components.ExportBottomSheet
 import com.spendwise.app.ui.theme.*
+import com.spendwise.app.util.FinanceCalculator
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.*
-import java.text.SimpleDateFormat
+import java.time.YearMonth
 import java.util.*
 import javax.inject.Inject
 
@@ -60,49 +61,21 @@ class ReportsViewModel @Inject constructor(
 ) : ViewModel() {
 
     val uiState: StateFlow<ReportsUiState> = repository.transactionsWithDetails.map { txs ->
-        var income = 0.0
-        var expense = 0.0
+        val rawEntities = txs.map { it.transaction }
+        val totals = FinanceCalculator.computeTotals(rawEntities)
+        val income = totals.income
+        val expense = totals.expense
 
-        // Last 6 months buckets
-        val monthMap = LinkedHashMap<String, Pair<Double, Double>>()
-        val sdf = SimpleDateFormat("MMM", Locale.getDefault())
-        val cal = Calendar.getInstance()
-
-        for (i in 5 downTo 0) {
-            val c = Calendar.getInstance()
-            c.add(Calendar.MONTH, -i)
-            val label = sdf.format(c.time)
-            monthMap[label] = Pair(0.0, 0.0)
-        }
-
-        for (item in txs) {
-            val t = item.transaction
-            if (t.type == "income") {
-                income += t.amount
-            } else {
-                expense += t.amount
-            }
-
-            // Bucket by month
-            val tSdf = SimpleDateFormat("yyyy-MM-dd", Locale.US)
-            runCatching {
-                val date = tSdf.parse(t.date)
-                if (date != null) {
-                    val label = sdf.format(date)
-                    if (monthMap.containsKey(label)) {
-                        val current = monthMap[label]!!
-                        monthMap[label] = if (t.type == "income") {
-                            Pair(current.first + t.amount, current.second)
-                        } else {
-                            Pair(current.first, current.second + t.amount)
-                        }
-                    }
-                }
-            }
-        }
-
-        val bars = monthMap.map { (label, pair) ->
-            MonthlyBarData(monthLabel = label, income = pair.first, expense = pair.second)
+        // Key strictly by YYYY-MM so previous years' same-name months never merge
+        val bars = FinanceCalculator.computeMonthlyFlow6Months(
+            transactions = rawEntities,
+            anchorYearMonth = YearMonth.now()
+        ).map { bucket ->
+            MonthlyBarData(
+                monthLabel = bucket.monthLabel,
+                income = bucket.income,
+                expense = bucket.expense
+            )
         }
 
         val rate = if (income > 0) (((income - expense) / income) * 100).toFloat() else 0f

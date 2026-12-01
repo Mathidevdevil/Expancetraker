@@ -51,6 +51,7 @@ export function LoanDetailModal({
   const [ppMode, setPpMode] = useState<PartPaymentMode>('reduce_tenure');
   const [confirmAction, setConfirmAction] = useState<'delete' | 'foreclose' | null>(null);
   const [showAllRows, setShowAllRows] = useState(false);
+  const [isMarkingEmi, setIsMarkingEmi] = useState(false);
 
   const ppPaise = rupeesToPaise(Number(ppAmount) || 0);
   const ppPreview = useMemo(() => {
@@ -218,15 +219,22 @@ export function LoanDetailModal({
           <div className="flex flex-wrap gap-3">
             <button
               type="button"
-              onClick={() =>
-                onMarkEmiPaid(
-                  summary.nextDueAmountPaise || summary.effectiveEmiPaise,
-                  summary.nextDueDate || todayIso
-                )
-              }
-              className="px-5 py-2.5 rounded-2xl bg-[#D4AF6A] hover:opacity-95 text-[#2A0F1A] text-sm font-bold min-h-[44px]"
+              disabled={isMarkingEmi}
+              onClick={async () => {
+                if (isMarkingEmi) return;
+                setIsMarkingEmi(true);
+                try {
+                  await onMarkEmiPaid(
+                    summary.nextDueAmountPaise || summary.effectiveEmiPaise,
+                    summary.nextDueDate || todayIso
+                  );
+                } finally {
+                  setIsMarkingEmi(false);
+                }
+              }}
+              className="px-5 py-2.5 rounded-2xl bg-[#D4AF6A] hover:opacity-95 text-[#2A0F1A] text-sm font-bold min-h-[44px] disabled:opacity-50"
             >
-              Mark EMI Paid ({formatInrPaise(summary.nextDueAmountPaise || summary.effectiveEmiPaise)})
+              {isMarkingEmi ? 'Recording...' : `Mark EMI Paid (${formatInrPaise(summary.nextDueAmountPaise || summary.effectiveEmiPaise)})`}
             </button>
             <button
               type="button"

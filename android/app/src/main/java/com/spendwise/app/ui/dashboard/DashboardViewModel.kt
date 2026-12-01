@@ -14,6 +14,7 @@ import com.spendwise.app.loans.LoanCalcPayment
 import com.spendwise.app.loans.LoanCalculator
 import com.spendwise.app.loans.LoanReminderWorker
 import com.spendwise.app.ui.loans.LoansViewModel
+import com.spendwise.app.util.FinanceCalculator
 import com.spendwise.app.voice.ParsedVoiceTransaction
 import com.spendwise.app.voice.VoiceTransactionParser
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -74,9 +75,9 @@ class DashboardViewModel @Inject constructor(
     val updateDownloadState: StateFlow<UpdateDownloadState> = updateManager.downloadState
 
     init {
-        // Automatically sync latest cloud data when opening the dashboard
+        // Push pending local edits first, then pull and reconcile remote data
         viewModelScope.launch {
-            repository.syncFromCloud()
+            repository.syncPendingToCloud()
         }
 
         // Check for over-the-air app updates on launch
@@ -94,37 +95,15 @@ class DashboardViewModel @Inject constructor(
                 repository.getBudgetsForMonth(currentMonth, currentYear),
                 repository.userProfile
             ) { txs, cats, trips, budgets, profile ->
-                var balance = 0.0
-                var income = 0.0
-                var expense = 0.0
-                val catSpendMap = mutableMapOf<String, Double>()
-
-                for (item in txs) {
-                    val t = item.transaction
-                    if (t.type == "income") {
-                        balance += t.amount
-                    } else {
-                        balance -= t.amount
-                    }
-
-                    // Check if current month
-                    // Expected format: YYYY-MM-DD
-                    val parts = t.date.split("-")
-                    if (parts.size == 3) {
-                        val m = parts[1].toIntOrNull()
-                        val y = parts[0].toIntOrNull()
-                        if (m == currentMonth && y == currentYear) {
-                            if (t.type == "income") {
-                                income += t.amount
-                            } else {
-                                expense += t.amount
-                                t.categoryId?.let { cId ->
-                                    catSpendMap[cId] = (catSpendMap[cId] ?: 0.0) + t.amount
-                                }
-                            }
-                        }
-                    }
-                }
+                val dashMath = FinanceCalculator.computeDashboardSummary(
+                    transactions = txs.map { it.transaction },
+                    targetYear = currentYear,
+                    targetMonth = currentMonth
+                )
+                val balance = dashMath.totalBalance
+                val income = dashMath.monthlyIncome
+                val expense = dashMath.monthlyExpense
+                val catSpendMap = dashMath.categorySpendById
 
                 val catMap = cats.associateBy { it.id }
                 val topCats = catSpendMap.map { (catId, amt) ->

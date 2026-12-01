@@ -36,6 +36,7 @@ import com.spendwise.app.ui.components.glass.GlassRow
 import com.spendwise.app.ui.components.glass.GlassSecondaryButton
 import com.spendwise.app.ui.theme.*
 import com.spendwise.app.util.CurrencyFormatter
+import com.spendwise.app.util.FinanceCalculator
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
@@ -76,17 +77,12 @@ class BudgetsViewModel @Inject constructor(
     ) { budgets, categories, txs ->
         val catMap = categories.associateBy { it.id }
 
-        // Compute expense in this month
-        val spentMap = mutableMapOf<String, Double>()
-        for (item in txs) {
-            val t = item.transaction
-            if (t.type == "expense" && t.categoryId != null) {
-                val parts = t.date.split("-")
-                if (parts.size == 3 && parts[1].toIntOrNull() == currentMonth && parts[0].toIntOrNull() == currentYear) {
-                    spentMap[t.categoryId] = (spentMap[t.categoryId] ?: 0.0) + t.amount
-                }
-            }
-        }
+        // Compute expense in this month via shared exact paise engine
+        val spentMap = FinanceCalculator.computeBudgetSpentByCategory(
+            transactions = txs.map { it.transaction },
+            targetYear = currentYear,
+            targetMonth = currentMonth
+        )
 
         val budgetItems = budgets.map { b ->
             val spent = spentMap[b.categoryId] ?: 0.0

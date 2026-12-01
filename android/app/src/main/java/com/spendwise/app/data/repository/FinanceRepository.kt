@@ -30,6 +30,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.*
@@ -559,21 +561,27 @@ class FinanceRepository @Inject constructor(
                 val userIds = getAllUserIdentifiers()
                 if (userIds.isEmpty()) return@withContext
 
-                // 1. Transactions (do not overwrite locally pending items)
+                // 1. Transactions (protect all locally pending inserts/updates/deletes and reconcile remote deletions)
                 try {
                     val remoteTxs = client.from("transactions").select {
                         filter {
                             isIn("user_id", userIds)
                         }
                     }.decodeList<TransactionEntity>()
-                    if (remoteTxs.isNotEmpty()) {
-                        val pendingIds = transactionDao.getPendingSyncTransactions().map { it.id }.toSet()
-                        val safeRemoteTxs = remoteTxs.filter { !pendingIds.contains(it.id) }
-                        if (safeRemoteTxs.isNotEmpty()) {
-                            transactionDao.insertAll(safeRemoteTxs)
-                        }
-                        Log.i("FinanceRepository", "Synced ${remoteTxs.size} transactions from Supabase")
+                    val pendingIds = (
+                        transactionDao.getPendingSyncTransactions().map { it.id } +
+                        transactionDao.getPendingDeleteTransactions().map { it.id }
+                    ).toSet()
+                    val safeRemoteTxs = remoteTxs.filter { !pendingIds.contains(it.id) }
+                    if (safeRemoteTxs.isNotEmpty()) {
+                        transactionDao.insertAll(safeRemoteTxs)
                     }
+                    val remoteIds = remoteTxs.map { it.id }.toSet()
+                    val staleSyncedIds = transactionDao.getSyncedIds().filter { !remoteIds.contains(it) }
+                    staleSyncedIds.chunked(500).forEach { chunk ->
+                        transactionDao.deleteSyncedByIds(chunk)
+                    }
+                    Log.i("FinanceRepository", "Synced ${remoteTxs.size} transactions from Supabase")
                 } catch (e: Exception) {
                     Log.w("FinanceRepository", "Error fetching remote transactions: ${e.message}")
                 }
@@ -585,14 +593,20 @@ class FinanceRepository @Inject constructor(
                             isIn("user_id", userIds)
                         }
                     }.decodeList<TripEntity>()
-                    if (remoteTrips.isNotEmpty()) {
-                        val pendingTripIds = tripDao.getPendingSyncTrips().map { it.id }.toSet()
-                        val safeTrips = remoteTrips.filter { !pendingTripIds.contains(it.id) }
-                        if (safeTrips.isNotEmpty()) {
-                            tripDao.insertAll(safeTrips)
-                        }
-                        Log.i("FinanceRepository", "Synced ${remoteTrips.size} trips from Supabase")
+                    val pendingTripIds = (
+                        tripDao.getPendingSyncTrips().map { it.id } +
+                        tripDao.getPendingDeleteTrips().map { it.id }
+                    ).toSet()
+                    val safeTrips = remoteTrips.filter { !pendingTripIds.contains(it.id) }
+                    if (safeTrips.isNotEmpty()) {
+                        tripDao.insertAll(safeTrips)
                     }
+                    val remoteTripIds = remoteTrips.map { it.id }.toSet()
+                    val staleTripIds = tripDao.getSyncedIds().filter { !remoteTripIds.contains(it) }
+                    staleTripIds.chunked(500).forEach { chunk ->
+                        tripDao.deleteSyncedByIds(chunk)
+                    }
+                    Log.i("FinanceRepository", "Synced ${remoteTrips.size} trips from Supabase")
                 } catch (e: Exception) {
                     Log.w("FinanceRepository", "Error fetching remote trips: ${e.message}")
                 }
@@ -604,14 +618,20 @@ class FinanceRepository @Inject constructor(
                             isIn("user_id", userIds)
                         }
                     }.decodeList<BudgetEntity>()
-                    if (remoteBudgets.isNotEmpty()) {
-                        val pendingBudgetIds = budgetDao.getPendingSyncBudgets().map { it.id }.toSet()
-                        val safeBudgets = remoteBudgets.filter { !pendingBudgetIds.contains(it.id) }
-                        if (safeBudgets.isNotEmpty()) {
-                            budgetDao.insertAll(safeBudgets)
-                        }
-                        Log.i("FinanceRepository", "Synced ${remoteBudgets.size} budgets from Supabase")
+                    val pendingBudgetIds = (
+                        budgetDao.getPendingSyncBudgets().map { it.id } +
+                        budgetDao.getPendingDeleteBudgets().map { it.id }
+                    ).toSet()
+                    val safeBudgets = remoteBudgets.filter { !pendingBudgetIds.contains(it.id) }
+                    if (safeBudgets.isNotEmpty()) {
+                        budgetDao.insertAll(safeBudgets)
                     }
+                    val remoteBudgetIds = remoteBudgets.map { it.id }.toSet()
+                    val staleBudgetIds = budgetDao.getSyncedIds().filter { !remoteBudgetIds.contains(it) }
+                    staleBudgetIds.chunked(500).forEach { chunk ->
+                        budgetDao.deleteSyncedByIds(chunk)
+                    }
+                    Log.i("FinanceRepository", "Synced ${remoteBudgets.size} budgets from Supabase")
                 } catch (e: Exception) {
                     Log.w("FinanceRepository", "Error fetching remote budgets: ${e.message}")
                 }
@@ -656,20 +676,28 @@ class FinanceRepository @Inject constructor(
                     val remoteLoans = client.from("loans").select {
                         filter { isIn("user_id", userIds) }
                     }.decodeList<LoanEntity>()
-                    if (remoteLoans.isNotEmpty()) {
-                        val pendingLoanIds = loanDao.getPendingSyncLoans().map { it.id }.toSet()
-                        val safeLoans = remoteLoans.filter { !pendingLoanIds.contains(it.id) }
-                        if (safeLoans.isNotEmpty()) loanDao.insertAll(safeLoans)
-                    }
+                    val pendingLoanIds = (
+                        loanDao.getPendingSyncLoans().map { it.id } +
+                        loanDao.getPendingDeleteLoans().map { it.id }
+                    ).toSet()
+                    val safeLoans = remoteLoans.filter { !pendingLoanIds.contains(it.id) }
+                    if (safeLoans.isNotEmpty()) loanDao.insertAll(safeLoans)
+                    val remoteLoanIds = remoteLoans.map { it.id }.toSet()
+                    val staleLoanIds = loanDao.getSyncedIds().filter { !remoteLoanIds.contains(it) }
+                    staleLoanIds.chunked(500).forEach { loanDao.deleteSyncedByIds(it) }
 
                     val remoteLoanPayments = client.from("loan_payments").select {
                         filter { isIn("user_id", userIds) }
                     }.decodeList<LoanPaymentEntity>()
-                    if (remoteLoanPayments.isNotEmpty()) {
-                        val pendingPayIds = loanPaymentDao.getPendingSyncLoanPayments().map { it.id }.toSet()
-                        val safePays = remoteLoanPayments.filter { !pendingPayIds.contains(it.id) }
-                        if (safePays.isNotEmpty()) loanPaymentDao.insertAll(safePays)
-                    }
+                    val pendingPayIds = (
+                        loanPaymentDao.getPendingSyncLoanPayments().map { it.id } +
+                        loanPaymentDao.getPendingDeleteLoanPayments().map { it.id }
+                    ).toSet()
+                    val safePays = remoteLoanPayments.filter { !pendingPayIds.contains(it.id) }
+                    if (safePays.isNotEmpty()) loanPaymentDao.insertAll(safePays)
+                    val remotePayIds = remoteLoanPayments.map { it.id }.toSet()
+                    val stalePayIds = loanPaymentDao.getSyncedIds().filter { !remotePayIds.contains(it) }
+                    stalePayIds.chunked(500).forEach { loanPaymentDao.deleteSyncedByIds(it) }
                 } catch (e: Exception) {
                     Log.w("FinanceRepository", "Error fetching remote loans: ${e::class.java.simpleName}")
                 }
@@ -1190,7 +1218,9 @@ class FinanceRepository @Inject constructor(
         }
     }
 
-    suspend fun autoMarkDueEmisIfEnabled() {
+    private val autoMarkMutex = Mutex()
+
+    suspend fun autoMarkDueEmisIfEnabled() = autoMarkMutex.withLock {
         val globalEnabled = _autoMarkEmiPaid.value
         val today = java.time.LocalDate.now()
         val todayIso = today.toString()
@@ -1221,7 +1251,8 @@ class FinanceRepository @Inject constructor(
                 today = today
             )
             val nextDue = summary.nextDueDate ?: continue
-            if (nextDue <= todayIso && summary.nextDueAmountPaise > 0L) {
+            val alreadyRecordedForDue = pays.any { it.kind == "EMI" && it.date == nextDue }
+            if (!alreadyRecordedForDue && nextDue <= todayIso && summary.nextDueAmountPaise > 0L) {
                 markEmiPaid(loan, summary.nextDueAmountPaise, nextDue, loan.paymentMethod)
             }
         }

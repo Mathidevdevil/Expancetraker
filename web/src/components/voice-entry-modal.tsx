@@ -317,7 +317,7 @@ export function VoiceEntryModal({ isOpen, onClose, onSwitchToManual }: VoiceEntr
   const missingAmount = !Number.isFinite(parsedAmountNum) || parsedAmountNum <= 0;
 
   const handleSave = async () => {
-    if (missingType || missingAmount || !txType) return;
+    if (isSaving || missingType || missingAmount || !txType) return;
     setIsSaving(true);
     try {
       await addTransaction({

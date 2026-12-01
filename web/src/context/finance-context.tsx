@@ -21,6 +21,7 @@ import {
   resolveLoanStatusAfterPayments,
   unlinkPaymentByTransactionId,
 } from '@/lib/loan-linkage';
+import { deduplicateById } from '@/lib/finance-math';
 import { DEFAULT_CATEGORIES, INITIAL_TRANSACTIONS, INITIAL_BUDGETS, INITIAL_TRIPS } from '@/lib/supabase/mock-data';
 import { createClient, isSupabaseConfigured } from '@/lib/supabase/client';
 
@@ -203,11 +204,11 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
         const currentIds = userProfile?.email && userProfile.email !== 'user@spendwise.app' ? [userProfile.email] : undefined;
         setCategories(deduplicateCategories([...DEFAULT_CATEGORIES, ...parsedCats], currentIds));
       }
-      if (storedTxs) setTransactions(JSON.parse(storedTxs));
-      if (storedBudgets) setBudgets(JSON.parse(storedBudgets));
-      if (storedTrips) setTrips(JSON.parse(storedTrips));
-      if (storedLoans) setLoans(JSON.parse(storedLoans));
-      if (storedLoanPayments) setLoanPayments(JSON.parse(storedLoanPayments));
+      if (storedTxs) setTransactions(deduplicateById(JSON.parse(storedTxs)));
+      if (storedBudgets) setBudgets(deduplicateById(JSON.parse(storedBudgets)));
+      if (storedTrips) setTrips(deduplicateById(JSON.parse(storedTrips)));
+      if (storedLoans) setLoans(deduplicateById(JSON.parse(storedLoans)));
+      if (storedLoanPayments) setLoanPayments(deduplicateById(JSON.parse(storedLoanPayments)));
     } catch (e) {
       console.error('Error reading localStorage data', e);
     }
@@ -310,11 +311,11 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
         const cleaned = deduplicateCategories([...DEFAULT_CATEGORIES, ...(catsRes.data as Category[])], queryIds);
         setCategories(cleaned);
       }
-      if (tripsRes.data) setTrips(tripsRes.data);
-      if (txsRes.data) setTransactions(txsRes.data);
-      if (budgetsRes.data) setBudgets(budgetsRes.data);
-      if (loansRes.data) setLoans(loansRes.data as Loan[]);
-      if (loanPaysRes.data) setLoanPayments(loanPaysRes.data as LoanPayment[]);
+      if (tripsRes.data) setTrips(deduplicateById(tripsRes.data as Trip[]));
+      if (txsRes.data) setTransactions(deduplicateById(txsRes.data as Transaction[]));
+      if (budgetsRes.data) setBudgets(deduplicateById(budgetsRes.data as Budget[]));
+      if (loansRes.data) setLoans(deduplicateById(loansRes.data as Loan[]));
+      if (loanPaysRes.data) setLoanPayments(deduplicateById(loanPaysRes.data as LoanPayment[]));
     } catch (e) {
       console.error('Failed to load remote Supabase data', e);
     } finally {
@@ -333,9 +334,9 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
         { event: '*', schema: 'public', table: 'transactions', filter: `user_id=eq.${user.id}` },
         (payload) => {
           if (payload.eventType === 'INSERT') {
-            setTransactions((prev) => [payload.new as Transaction, ...prev.filter((t) => t.id !== payload.new.id)]);
+            setTransactions((prev) => deduplicateById([payload.new as Transaction, ...prev.filter((t) => t.id !== payload.new.id)]));
           } else if (payload.eventType === 'UPDATE') {
-            setTransactions((prev) => prev.map((t) => (t.id === payload.new.id ? (payload.new as Transaction) : t)));
+            setTransactions((prev) => deduplicateById(prev.map((t) => (t.id === payload.new.id ? (payload.new as Transaction) : t))));
           } else if (payload.eventType === 'DELETE') {
             setTransactions((prev) => prev.filter((t) => t.id !== payload.old.id));
           }
@@ -379,9 +380,9 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
         { event: '*', schema: 'public', table: 'trips', filter: `user_id=eq.${user.id}` },
         (payload) => {
           if (payload.eventType === 'INSERT') {
-            setTrips((prev) => [...prev.filter((tr) => tr.id !== payload.new.id), payload.new as Trip]);
+            setTrips((prev) => deduplicateById([...prev.filter((tr) => tr.id !== payload.new.id), payload.new as Trip]));
           } else if (payload.eventType === 'UPDATE') {
-            setTrips((prev) => prev.map((tr) => (tr.id === payload.new.id ? (payload.new as Trip) : tr)));
+            setTrips((prev) => deduplicateById(prev.map((tr) => (tr.id === payload.new.id ? (payload.new as Trip) : tr))));
           } else if (payload.eventType === 'DELETE') {
             setTrips((prev) => prev.filter((tr) => tr.id !== payload.old.id));
           }
@@ -392,9 +393,9 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
         { event: '*', schema: 'public', table: 'loans', filter: `user_id=eq.${user.id}` },
         (payload) => {
           if (payload.eventType === 'INSERT') {
-            setLoans((prev) => [payload.new as Loan, ...prev.filter((l) => l.id !== payload.new.id)]);
+            setLoans((prev) => deduplicateById([payload.new as Loan, ...prev.filter((l) => l.id !== payload.new.id)]));
           } else if (payload.eventType === 'UPDATE') {
-            setLoans((prev) => prev.map((l) => (l.id === payload.new.id ? (payload.new as Loan) : l)));
+            setLoans((prev) => deduplicateById(prev.map((l) => (l.id === payload.new.id ? (payload.new as Loan) : l))));
           } else if (payload.eventType === 'DELETE') {
             setLoans((prev) => prev.filter((l) => l.id !== payload.old.id));
           }
@@ -405,9 +406,9 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
         { event: '*', schema: 'public', table: 'loan_payments', filter: `user_id=eq.${user.id}` },
         (payload) => {
           if (payload.eventType === 'INSERT') {
-            setLoanPayments((prev) => [payload.new as LoanPayment, ...prev.filter((p) => p.id !== payload.new.id)]);
+            setLoanPayments((prev) => deduplicateById([payload.new as LoanPayment, ...prev.filter((p) => p.id !== payload.new.id)]));
           } else if (payload.eventType === 'UPDATE') {
-            setLoanPayments((prev) => prev.map((p) => (p.id === payload.new.id ? (payload.new as LoanPayment) : p)));
+            setLoanPayments((prev) => deduplicateById(prev.map((p) => (p.id === payload.new.id ? (payload.new as LoanPayment) : p))));
           } else if (payload.eventType === 'DELETE') {
             setLoanPayments((prev) => prev.filter((p) => p.id !== payload.old.id));
           }
@@ -486,23 +487,27 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
   const addTransaction = async (txData: Omit<Transaction, 'id' | 'created_at' | 'user_id'>): Promise<Transaction> => {
     const targetUserId = user?.id || (userProfile?.email && userProfile.email !== '' ? userProfile.email : 'user@spendwise.app');
     const resolvedCategoryId = await resolveValidCategoryId(txData.category_id, targetUserId);
-    const tempId = `tx-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`;
+    const txId =
+      typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+        ? crypto.randomUUID()
+        : `tx-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`;
     const newTx: Transaction = {
       ...txData,
       category_id: resolvedCategoryId,
-      id: tempId,
+      id: txId,
       user_id: targetUserId,
       created_at: new Date().toISOString(),
     };
 
-    // Optimistic Update
-    setTransactions((prev) => [newTx, ...prev]);
+    // Optimistic Update with guaranteed ID deduplication
+    setTransactions((prev) => deduplicateById([newTx, ...prev]));
 
     if (isSupabaseLive && targetUserId !== 'demo-user') {
       try {
         const { data, error } = await supabase
           .from('transactions')
-          .insert({
+          .upsert({
+            id: txId,
             user_id: targetUserId,
             category_id: resolvedCategoryId || null,
             trip_id: txData.trip_id || null,
@@ -518,7 +523,7 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
         if (error) {
           console.error('Supabase insert transaction error:', error.message);
         } else if (data) {
-          setTransactions((prev) => prev.map((t) => (t.id === tempId ? (data as Transaction) : t)));
+          setTransactions((prev) => deduplicateById(prev.map((t) => (t.id === txId ? (data as Transaction) : t))));
           return data as Transaction;
         }
       } catch (err: any) {
@@ -706,21 +711,25 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
   // 8. Trip Actions
   const addTrip = async (tripData: Omit<Trip, 'id' | 'created_at' | 'user_id'>): Promise<Trip> => {
     const targetUserId = user?.id || userProfile?.email || 'user@spendwise.app';
-    const tempId = `trip-${Date.now()}`;
+    const tripId =
+      typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+        ? crypto.randomUUID()
+        : `trip-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`;
     const newTrip: Trip = {
       ...tripData,
-      id: tempId,
+      id: tripId,
       user_id: targetUserId,
       created_at: new Date().toISOString(),
     };
 
-    setTrips((prev) => [newTrip, ...prev]);
+    setTrips((prev) => deduplicateById([newTrip, ...prev]));
 
     if (isSupabaseLive) {
       try {
         const { data, error } = await supabase
           .from('trips')
-          .insert({
+          .upsert({
+            id: tripId,
             user_id: targetUserId,
             destination: tripData.destination,
             start_date: tripData.start_date,
@@ -733,7 +742,7 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
 
         if (error) throw error;
         if (data) {
-          setTrips((prev) => prev.map((t) => (t.id === tempId ? (data as Trip) : t)));
+          setTrips((prev) => deduplicateById(prev.map((t) => (t.id === tripId ? (data as Trip) : t))));
           return data as Trip;
         }
       } catch (err) {
@@ -1021,12 +1030,12 @@ ${transactionRows}
     }
   }, [isSupabaseLive, user, supabase]);
 
-  // Enrich transactions with category and trip objects
+  // Enrich transactions with category and trip objects (guaranteed deduplicated by ID)
   const enrichedTransactions = useMemo(() => {
     const categoryMap = new Map(categories.map((c) => [c.id, c]));
     const tripMap = new Map(trips.map((t) => [t.id, t]));
 
-    return transactions.map((t) => ({
+    return deduplicateById(transactions).map((t) => ({
       ...t,
       category: t.category_id ? categoryMap.get(t.category_id) || null : null,
       trip: t.trip_id ? tripMap.get(t.trip_id) || null : null,
