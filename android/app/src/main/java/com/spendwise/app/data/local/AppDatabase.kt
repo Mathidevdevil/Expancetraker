@@ -24,11 +24,12 @@ class Converters {
         CategoryEntity::class,
         TransactionEntity::class,
         BudgetEntity::class,
+        BudgetAlertLogEntity::class,
         TripEntity::class,
         LoanEntity::class,
         LoanPaymentEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = false
 )
 @TypeConverters(Converters::class)
@@ -36,6 +37,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun categoryDao(): CategoryDao
     abstract fun transactionDao(): TransactionDao
     abstract fun budgetDao(): BudgetDao
+    abstract fun budgetAlertLogDao(): BudgetAlertLogDao
     abstract fun tripDao(): TripDao
     abstract fun loanDao(): LoanDao
     abstract fun loanPaymentDao(): LoanPaymentDao
@@ -99,6 +101,49 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `budgets` ADD COLUMN `monthStart` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE `budgets` ADD COLUMN `repeatMonthly` INTEGER NOT NULL DEFAULT 1")
+                db.execSQL(
+                    """
+                    UPDATE `budgets`
+                    SET `monthStart` = printf('%04d-%02d-01', `year`, `month`)
+                    WHERE `monthStart` = '' AND `year` BETWEEN 2000 AND 2100 AND `month` BETWEEN 1 AND 12
+                    """.trimIndent()
+                )
+                // Remove duplicate category/monthStart rows before creating unique index (keep latest rowid)
+                db.execSQL(
+                    """
+                    DELETE FROM `budgets`
+                    WHERE rowid NOT IN (
+                        SELECT MAX(rowid) FROM `budgets` GROUP BY `userId`, `categoryId`, `monthStart`
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS `index_budgets_user_cat_month_start` ON `budgets` (`userId`, `categoryId`, `monthStart`)"
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `budget_alert_logs` (
+                        `id` TEXT NOT NULL,
+                        `userId` TEXT NOT NULL,
+                        `categoryId` TEXT NOT NULL,
+                        `monthStart` TEXT NOT NULL,
+                        `threshold` INTEGER NOT NULL,
+                        `triggeredAt` TEXT NOT NULL,
+                        `syncStatus` TEXT NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS `index_budget_alert_logs_unique` ON `budget_alert_logs` (`userId`, `categoryId`, `monthStart`, `threshold`)"
+                )
+            }
+        }
+
         fun getDatabase(context: Context, scope: CoroutineScope): AppDatabase {
             return INSTANCE ?: synchronized(this) {
                 val instance = Room.databaseBuilder(
@@ -106,7 +151,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "spendwise_db"
                 )
-                .addMigrations(MIGRATION_1_2)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                 .addCallback(DatabaseCallback(scope))
                 .fallbackToDestructiveMigration()
                 .build()

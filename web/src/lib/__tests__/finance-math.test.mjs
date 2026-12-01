@@ -25,6 +25,11 @@ const {
   computeDashboardSummary,
   computeMonthlyFlow6Months,
   computeBudgetSpendingByCategory,
+  computeMonthlyBudgets,
+  planRecurringMonthBudgets,
+  planLegacyBudgets12Months,
+  evaluateNewBudgetAlerts,
+  applyBudgetEditScope,
 } = mod.exports;
 
 // 1. Deduplication eliminates double-counted transactions with same id (e.g. optimistic + realtime race)
@@ -105,5 +110,120 @@ const switchDash = computeDashboardSummary(afterTypeSwitch, [], 2026, 12);
 assert.equal(switchDash.monthlyIncome, 1200);
 assert.equal(switchDash.monthlyExpense, 0);
 assert.equal(computeBudgetSpendingByCategory(afterTypeSwitch, 2026, 12).get('cat-food') || 0, 0);
+
+// 6. Per-month budgets: add ₹300, delete, edit ₹500, November unchanged
+const novBills = {
+  id: 'b-nov-bills',
+  user_id: 'u1',
+  category_id: 'cat-bills',
+  month: 11,
+  year: 2026,
+  month_start: '2026-11-01',
+  repeat_monthly: true,
+  amount: 5000,
+  created_at: '2026-11-01T00:00:00Z',
+};
+const decBills = {
+  id: 'b-dec-bills',
+  user_id: 'u1',
+  category_id: 'cat-bills',
+  month: 12,
+  year: 2026,
+  month_start: '2026-12-01',
+  repeat_monthly: true,
+  amount: 5000,
+  created_at: '2026-12-01T00:00:00Z',
+};
+const dec300 = { ...dupTx, id: 'bill-300', category_id: 'cat-bills', type: 'expense', amount: 300, date: '2026-12-05' };
+const decAggAdd = computeMonthlyBudgets([novBills, decBills], [dec300], 2026, 12);
+const novAggUnchanged = computeMonthlyBudgets([novBills, decBills], [dec300], 2026, 11);
+assert.equal(decAggAdd.items[0].spent, 300);
+assert.equal(decAggAdd.items[0].remaining, 4700);
+assert.equal(novAggUnchanged.items[0].spent, 0);
+assert.equal(novAggUnchanged.items[0].remaining, 5000);
+
+// Delete restores remaining; editing ₹300 -> ₹500 updates remaining
+const decAggDeleted = computeMonthlyBudgets([novBills, decBills], [], 2026, 12);
+assert.equal(decAggDeleted.items[0].remaining, 5000);
+const decAggEdited = computeMonthlyBudgets([novBills, decBills], [{ ...dec300, amount: 500 }], 2026, 12);
+assert.equal(decAggEdited.items[0].spent, 500);
+assert.equal(decAggEdited.items[0].remaining, 4500);
+
+// Moving expense from Nov 30 to Dec 1 shifts spent cleanly across months
+const txNov30 = { ...dec300, id: 'move-1', date: '2026-11-30', amount: 750 };
+assert.equal(computeMonthlyBudgets([novBills, decBills], [txNov30], 2026, 11).items[0].spent, 750);
+assert.equal(computeMonthlyBudgets([novBills, decBills], [txNov30], 2026, 12).items[0].spent, 0);
+const txMovedDec1 = { ...txNov30, date: '2026-12-01' };
+assert.equal(computeMonthlyBudgets([novBills, decBills], [txMovedDec1], 2026, 11).items[0].spent, 0);
+assert.equal(computeMonthlyBudgets([novBills, decBills], [txMovedDec1], 2026, 12).items[0].spent, 750);
+
+// IST boundaries: Nov 30 23:59 IST -> Nov; Dec 1 00:00 IST (including UTC 2026-11-30T18:30:00Z) -> Dec
+const nov2359Ist = { ...dec300, id: 'ist-1', amount: 200, date: '2026-11-30T23:59:00+05:30' };
+const nov1829Utc = { ...dec300, id: 'ist-2', amount: 100, date: '2026-11-30T18:29:00Z' };
+const dec0000Ist = { ...dec300, id: 'ist-3', amount: 400, date: '2026-12-01T00:00:00+05:30' };
+const dec1830Utc = { ...dec300, id: 'ist-4', amount: 150, date: '2026-11-30T18:30:00Z' };
+assert.equal(computeMonthlyBudgets([novBills, decBills], [nov2359Ist, nov1829Utc, dec0000Ist, dec1830Utc], 2026, 11).items[0].spent, 300);
+assert.equal(computeMonthlyBudgets([novBills, decBills], [nov2359Ist, nov1829Utc, dec0000Ist, dec1830Utc], 2026, 12).items[0].spent, 550);
+
+// Recurring carry-over: Repeat ON copies limits with 0 spent; Repeat OFF skips
+const novShopNoRepeat = { ...novBills, id: 'b-nov-shop', category_id: 'cat-shop', repeat_monthly: false, amount: 2000 };
+const janCopies = planRecurringMonthBudgets([novBills, novShopNoRepeat], 2027, 1, 'u1');
+assert.equal(janCopies.length, 1);
+assert.equal(janCopies[0].category_id, 'cat-bills');
+assert.equal(janCopies[0].amount, 5000);
+assert.equal(computeMonthlyBudgets(janCopies, [dec300], 2027, 1).items[0].spent, 0);
+
+// Legacy 12-month migration plan keeps existing row and creates 11 future copies
+const legacyMigrated = planLegacyBudgets12Months([decBills], { year: 2026, month: 12 }, 'u1');
+assert.equal(legacyMigrated.length, 11);
+
+// Edit scope: This month only vs This & future months
+const janBills = { ...decBills, id: 'b-jan-bills', month: 1, year: 2027, month_start: '2027-01-01', amount: 5000 };
+const singleEdit = applyBudgetEditScope({
+  allBudgets: [novBills, decBills, janBills],
+  categoryId: 'cat-bills',
+  targetYear: 2026,
+  targetMonth: 12,
+  newAmount: 6500,
+  repeatMonthly: true,
+  scope: 'single_month',
+  userId: 'u1',
+});
+assert.equal(singleEdit.length, 1);
+assert.equal(singleEdit[0].id, 'b-dec-bills');
+
+const futureEdit = applyBudgetEditScope({
+  allBudgets: [novBills, decBills, janBills],
+  categoryId: 'cat-bills',
+  targetYear: 2026,
+  targetMonth: 12,
+  newAmount: 7000,
+  repeatMonthly: true,
+  scope: 'future_months',
+  userId: 'u1',
+});
+assert.equal(futureEdit.length, 2);
+assert.ok(futureEdit.every((b) => b.amount === 7000 && b.month_start !== '2026-11-01'));
+
+// Unbudgeted category ignored cleanly; over-budget state & one-alert-per-threshold-per-month
+const unbudgetedTx = { ...dec300, id: 'unb-1', category_id: 'cat-ent', amount: 9000 };
+const tx4200 = { ...dec300, id: 'b-warn', amount: 4200 }; // 84%
+const tx5400 = { ...dec300, id: 'b-over', amount: 5400 }; // 108% -> ₹400 over
+const overAgg = computeMonthlyBudgets([decBills], [tx5400, unbudgetedTx], 2026, 12);
+assert.equal(overAgg.items.length, 1);
+assert.equal(overAgg.items[0].isOverBudget, true);
+assert.equal(overAgg.items[0].overAmount, 400);
+assert.equal(overAgg.items[0].remaining, -400);
+
+const alerts80First = evaluateNewBudgetAlerts([decBills], [tx4200], [], 2026, 12);
+assert.equal(alerts80First.length, 1);
+assert.equal(alerts80First[0].threshold, 80);
+const log80 = { id: 'l1', user_id: 'u1', category_id: 'cat-bills', month_start: '2026-12-01', threshold: 80, triggered_at: '2026-12-05T00:00:00Z' };
+assert.equal(evaluateNewBudgetAlerts([decBills], [tx4200], [log80], 2026, 12).length, 0);
+const alerts100First = evaluateNewBudgetAlerts([decBills], [tx5400], [log80], 2026, 12);
+assert.equal(alerts100First.length, 1);
+assert.equal(alerts100First[0].threshold, 100);
+// New month resets alerts cleanly
+assert.equal(evaluateNewBudgetAlerts([janBills], [{ ...tx4200, date: '2027-01-05' }], [log80], 2027, 1).length, 1);
 
 console.log('ALL WEB FINANCE MATH TESTS PASSED!');

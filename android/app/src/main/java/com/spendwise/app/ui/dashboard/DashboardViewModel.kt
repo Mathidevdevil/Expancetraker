@@ -35,7 +35,17 @@ data class BudgetAlert(
     val percent: Float,
     val spent: Double,
     val budget: Double,
+    val overAmount: Double,
     val isExceeded: Boolean
+)
+
+data class OverviewBudgetSummaryState(
+    val totalLimit: Double = 0.0,
+    val totalSpent: Double = 0.0,
+    val totalRemaining: Double = 0.0,
+    val totalOverAmount: Double = 0.0,
+    val overallPercent: Float = 0f,
+    val budgetCount: Int = 0
 )
 
 data class LoanOverviewCardState(
@@ -54,6 +64,7 @@ data class DashboardUiState(
     val topCategories: List<CategorySpend> = emptyList(),
     val activeTrips: List<TripEntity> = emptyList(),
     val budgetAlerts: List<BudgetAlert> = emptyList(),
+    val budgetSummary: OverviewBudgetSummaryState? = null,
     val categories: List<CategoryEntity> = emptyList(),
     val userProfile: UserProfile = UserProfile(),
     val loanOverview: LoanOverviewCardState? = null
@@ -75,17 +86,20 @@ class DashboardViewModel @Inject constructor(
     val updateDownloadState: StateFlow<UpdateDownloadState> = updateManager.downloadState
 
     init {
-        // Push pending local edits first, then pull and reconcile remote data
+        val currentIst = FinanceCalculator.currentIstYearMonth()
+        val currentMonth = currentIst.monthValue
+        val currentYear = currentIst.year
+
+        // Push pending local edits first, then pull and reconcile remote data & carry over monthly budgets
         viewModelScope.launch {
             repository.syncPendingToCloud()
+            repository.ensureLegacyBudgetsMigrated12Months()
+            repository.ensureMonthBudgetsInitialized(currentYear, currentMonth)
+            repository.evaluateAndLogCurrentMonthBudgetAlerts()
         }
 
         // Check for over-the-air app updates on launch
         checkForAppUpdates()
-
-        val calendar = Calendar.getInstance()
-        val currentMonth = calendar.get(Calendar.MONTH) + 1
-        val currentYear = calendar.get(Calendar.YEAR)
 
         viewModelScope.launch {
             combine(
@@ -122,23 +136,37 @@ class DashboardViewModel @Inject constructor(
                     )
                 }.sortedByDescending { it.amount }.take(5)
 
-                // Budget alerts at 80% and 100%
-                val alerts = mutableListOf<BudgetAlert>()
-                for (b in budgets) {
-                    val spent = catSpendMap[b.categoryId] ?: 0.0
-                    val pct = if (b.amount > 0) ((spent / b.amount) * 100).toFloat() else 0f
-                    if (pct >= 80f) {
-                        alerts.add(
-                            BudgetAlert(
-                                categoryName = catMap[b.categoryId]?.name ?: "Category",
-                                percent = pct,
-                                spent = spent,
-                                budget = b.amount,
-                                isExceeded = pct >= 100f
-                            )
+                val budgetAgg = FinanceCalculator.computeMonthlyBudgets(
+                    budgets = budgets,
+                    transactions = resolvedTxs,
+                    targetYear = currentYear,
+                    targetMonth = currentMonth
+                )
+
+                // Current IST month budget threshold alerts (80% warning & 100%+ over)
+                val alerts = budgetAgg.items
+                    .filter { it.isWarning || it.isExceeded || it.isOverBudget }
+                    .map { item ->
+                        BudgetAlert(
+                            categoryName = catMap[item.budget.categoryId]?.name ?: "Category",
+                            percent = item.percent,
+                            spent = item.spent,
+                            budget = item.limit,
+                            overAmount = item.overAmount,
+                            isExceeded = item.isExceeded || item.isOverBudget
                         )
                     }
-                }
+
+                val budgetSummary = if (budgetAgg.items.isNotEmpty()) {
+                    OverviewBudgetSummaryState(
+                        totalLimit = budgetAgg.totalLimit,
+                        totalSpent = budgetAgg.totalSpent,
+                        totalRemaining = budgetAgg.totalRemaining,
+                        totalOverAmount = budgetAgg.totalOverAmount,
+                        overallPercent = budgetAgg.overallPercent,
+                        budgetCount = budgetAgg.items.size
+                    )
+                } else null
 
                 val baseState = DashboardUiState(
                     totalBalance = balance,
@@ -149,6 +177,7 @@ class DashboardViewModel @Inject constructor(
                     topCategories = topCats,
                     activeTrips = trips.take(2),
                     budgetAlerts = alerts,
+                    budgetSummary = budgetSummary,
                     categories = cats,
                     userProfile = profile
                 )

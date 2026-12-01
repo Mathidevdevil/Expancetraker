@@ -37,11 +37,15 @@ import com.spendwise.app.ui.components.glass.GlassGradientButton
 import com.spendwise.app.ui.components.glass.GlassRow
 import com.spendwise.app.ui.components.glass.GlassSecondaryButton
 import com.spendwise.app.ui.theme.*
+import com.spendwise.app.util.BudgetEditScope
 import com.spendwise.app.util.CurrencyFormatter
 import com.spendwise.app.util.FinanceCalculator
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
+import java.time.YearMonth
+import java.time.format.TextStyle
 import java.util.*
 import javax.inject.Inject
 
@@ -49,15 +53,23 @@ data class BudgetItemUi(
     val budget: BudgetEntity,
     val category: CategoryEntity?,
     val spent: Double,
+    val remaining: Double,
+    val overAmount: Double,
     val percent: Float,
     val isWarning: Boolean,
-    val isExceeded: Boolean
+    val isExceeded: Boolean,
+    val isOverBudget: Boolean
 )
 
 data class BudgetsUiState(
     val items: List<BudgetItemUi> = emptyList(),
     val totalBudget: Double = 0.0,
     val totalSpent: Double = 0.0,
+    val totalRemaining: Double = 0.0,
+    val totalOverAmount: Double = 0.0,
+    val overallPercent: Float = 0f,
+    val selectedMonth: Int = FinanceCalculator.currentIstYearMonth().monthValue,
+    val selectedYear: Int = FinanceCalculator.currentIstYearMonth().year,
     val monthName: String = "",
     val currencySymbol: String = "₹",
     val availableCategories: List<CategoryEntity> = emptyList()
@@ -68,72 +80,123 @@ class BudgetsViewModel @Inject constructor(
     private val repository: FinanceRepository
 ) : ViewModel() {
 
-    private val calendar = Calendar.getInstance()
-    private val currentMonth = calendar.get(Calendar.MONTH) + 1
-    private val currentYear = calendar.get(Calendar.YEAR)
+    private val _selectedYearMonth = MutableStateFlow(FinanceCalculator.currentIstYearMonth())
 
-    val uiState: StateFlow<BudgetsUiState> = combine(
-        repository.getBudgetsForMonth(currentMonth, currentYear),
-        repository.allCategories,
-        repository.transactionsWithDetails
-    ) { budgets, categories, txs ->
-        val catMap = categories.associateBy { it.id }
-
-        // Compute expense in this month via shared exact paise engine using resolved canonical category IDs
-        val resolvedTxs = txs.map { item ->
-            val resolvedCatId = item.category?.id ?: item.transaction.categoryId
-            if (resolvedCatId != item.transaction.categoryId) {
-                item.transaction.copy(categoryId = resolvedCatId)
-            } else {
-                item.transaction
-            }
-        }
-        val spentMap = FinanceCalculator.computeBudgetSpentByCategory(
-            transactions = resolvedTxs,
-            targetYear = currentYear,
-            targetMonth = currentMonth
-        )
-
-        val uniqueBudgets = budgets.distinctBy { "${it.categoryId}|${it.month}|${it.year}" }
-        val budgetItems = uniqueBudgets.map { b ->
-            val spent = spentMap[b.categoryId] ?: 0.0
-            val percent = if (b.amount > 0.0) (((spent / b.amount) * 100.0).toFloat()).coerceAtLeast(0f) else 0f
-            BudgetItemUi(
-                budget = b,
-                category = catMap[b.categoryId],
-                spent = spent,
-                percent = percent,
-                isWarning = percent in 80f..99.99f,
-                isExceeded = percent >= 100f
-            )
-        }
-
-        val tBudget = uniqueBudgets.sumOf { it.amount }
-        val tSpent = budgetItems.sumOf { it.spent }
-        val mName = calendar.getDisplayName(Calendar.MONTH, Calendar.LONG, Locale.getDefault()) ?: ""
-
-        val budgetedCatIds = uniqueBudgets.map { it.categoryId }.toSet()
-        val availCats = categories.filter { it.type == "expense" && !budgetedCatIds.contains(it.id) }
-
-        BudgetsUiState(
-            items = budgetItems,
-            totalBudget = tBudget,
-            totalSpent = tSpent,
-            monthName = mName,
-            currencySymbol = repository.selectedCurrencySymbol,
-            availableCategories = availCats
-        )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), BudgetsUiState())
-
-    fun saveBudget(categoryId: String, amount: Double) {
+    init {
         viewModelScope.launch {
-            repository.setBudget(categoryId, currentMonth, currentYear, amount)
+            repository.ensureLegacyBudgetsMigrated12Months()
+            val ym = _selectedYearMonth.value
+            repository.ensureMonthBudgetsInitialized(ym.year, ym.monthValue)
         }
     }
 
-    fun updateBudget(budgetId: String, categoryId: String, amount: Double) {
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val uiState: StateFlow<BudgetsUiState> = _selectedYearMonth.flatMapLatest { ym ->
+        combine(
+            repository.getBudgetsForMonth(ym.monthValue, ym.year),
+            repository.allCategories,
+            repository.transactionsWithDetails
+        ) { budgets, categories, txs ->
+            val catMap = categories.associateBy { it.id }
+
+            // Compute expense in this IST month via shared exact paise engine using resolved canonical category IDs
+            val resolvedTxs = txs.map { item ->
+                val resolvedCatId = item.category?.id ?: item.transaction.categoryId
+                if (resolvedCatId != item.transaction.categoryId) {
+                    item.transaction.copy(categoryId = resolvedCatId)
+                } else {
+                    item.transaction
+                }
+            }
+            val agg = FinanceCalculator.computeMonthlyBudgets(
+                budgets = budgets,
+                transactions = resolvedTxs,
+                targetYear = ym.year,
+                targetMonth = ym.monthValue
+            )
+
+            val budgetItems = agg.items.map { item ->
+                BudgetItemUi(
+                    budget = item.budget,
+                    category = catMap[item.budget.categoryId],
+                    spent = item.spent,
+                    remaining = item.remaining,
+                    overAmount = item.overAmount,
+                    percent = item.percent,
+                    isWarning = item.isWarning,
+                    isExceeded = item.isExceeded,
+                    isOverBudget = item.isOverBudget
+                )
+            }
+
+            val monthDisplay = "${ym.month.getDisplayName(TextStyle.FULL, Locale.getDefault())} ${ym.year}"
+            val budgetedCatIds = agg.items.map { it.budget.categoryId }.toSet()
+            val availCats = categories.filter { it.type == "expense" && !budgetedCatIds.contains(it.id) }
+
+            BudgetsUiState(
+                items = budgetItems,
+                totalBudget = agg.totalLimit,
+                totalSpent = agg.totalSpent,
+                totalRemaining = agg.totalRemaining,
+                totalOverAmount = agg.totalOverAmount,
+                overallPercent = agg.overallPercent,
+                selectedMonth = ym.monthValue,
+                selectedYear = ym.year,
+                monthName = monthDisplay,
+                currencySymbol = repository.selectedCurrencySymbol,
+                availableCategories = availCats
+            )
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), BudgetsUiState())
+
+    fun previousMonth() {
+        val nextYm = _selectedYearMonth.value.minusMonths(1)
+        _selectedYearMonth.value = nextYm
         viewModelScope.launch {
-            repository.setBudget(categoryId, currentMonth, currentYear, amount, existingId = budgetId)
+            repository.ensureMonthBudgetsInitialized(nextYm.year, nextYm.monthValue)
+        }
+    }
+
+    fun nextMonth() {
+        val nextYm = _selectedYearMonth.value.plusMonths(1)
+        _selectedYearMonth.value = nextYm
+        viewModelScope.launch {
+            repository.ensureMonthBudgetsInitialized(nextYm.year, nextYm.monthValue)
+        }
+    }
+
+    fun saveBudget(categoryId: String, amount: Double, repeatMonthly: Boolean = true) {
+        val ym = _selectedYearMonth.value
+        viewModelScope.launch {
+            repository.setBudget(
+                categoryId = categoryId,
+                month = ym.monthValue,
+                year = ym.year,
+                amount = amount,
+                repeatMonthly = repeatMonthly,
+                scope = BudgetEditScope.THIS_MONTH_ONLY
+            )
+        }
+    }
+
+    fun updateBudget(
+        budgetId: String,
+        categoryId: String,
+        amount: Double,
+        repeatMonthly: Boolean,
+        scope: BudgetEditScope
+    ) {
+        val ym = _selectedYearMonth.value
+        viewModelScope.launch {
+            repository.setBudget(
+                categoryId = categoryId,
+                month = ym.monthValue,
+                year = ym.year,
+                amount = amount,
+                existingId = budgetId,
+                repeatMonthly = repeatMonthly,
+                scope = scope
+            )
         }
     }
 
@@ -204,6 +267,56 @@ fun BudgetsScreen(
             }
         }
 
+        // Month Switcher
+        item {
+            GlassRow(
+                isDark = isDark,
+                shape = RoundedCornerShape(18.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IconButton(
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            viewModel.previousMonth()
+                        },
+                        modifier = Modifier.size(48.dp)
+                    ) {
+                        Icon(
+                            Icons.Default.ChevronLeft,
+                            contentDescription = "Previous Month",
+                            tint = if (isDark) TextPrimaryDark else TextPrimaryLight
+                        )
+                    }
+                    Text(
+                        text = state.monthName,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = if (isDark) TextPrimaryDark else TextPrimaryLight
+                    )
+                    IconButton(
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            viewModel.nextMonth()
+                        },
+                        modifier = Modifier.size(48.dp)
+                    ) {
+                        Icon(
+                            Icons.Default.ChevronRight,
+                            contentDescription = "Next Month",
+                            tint = if (isDark) TextPrimaryDark else TextPrimaryLight
+                        )
+                    }
+                }
+            }
+        }
+
         // Overall Monthly Health Card (Apple Liquid Glass)
         item {
             GlassCard(
@@ -216,8 +329,9 @@ fun BudgetsScreen(
                         .fillMaxWidth()
                         .padding(20.dp)
                 ) {
-                    val overallPct = if (state.totalBudget > 0) ((state.totalSpent / state.totalBudget) * 100).toInt() else 0
-                    val progressColor = if (overallPct >= 100) ExpenseRose else if (overallPct >= 80) WarningAmber else IncomeEmerald
+                    val overallPct = state.overallPercent.toInt()
+                    val isTotalOver = state.totalOverAmount > 0.0
+                    val progressColor = if (isTotalOver || overallPct >= 100) ExpenseRose else if (overallPct >= 80) WarningAmber else IncomeEmerald
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -256,10 +370,23 @@ fun BudgetsScreen(
                         color = if (isDark) TextPrimaryDark else TextPrimaryLight
                     )
 
+                    Spacer(modifier = Modifier.height(6.dp))
+
+                    Text(
+                        text = if (isTotalOver) {
+                            "${CurrencyFormatter.format(state.totalOverAmount, state.currencySymbol, false)} over budget"
+                        } else {
+                            "${CurrencyFormatter.format(state.totalRemaining.coerceAtLeast(0.0), state.currencySymbol, false)} remaining"
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (isTotalOver) ExpenseRose else if (isDark) TextMutedDark else TextMutedLight
+                    )
+
                     Spacer(modifier = Modifier.height(12.dp))
 
                     // Slim Progress Bar
-                    val pct = if (state.totalBudget > 0) (state.totalSpent / state.totalBudget).toFloat().coerceIn(0f, 1f) else 0f
+                    val pct = (state.overallPercent / 100f).coerceIn(0f, 1f)
                     LinearProgressIndicator(
                         progress = { pct },
                         modifier = Modifier
@@ -321,7 +448,7 @@ fun BudgetsScreen(
             }
         } else {
             items(state.items, key = { it.budget.id }) { item ->
-                val statusColor = if (item.isExceeded) ExpenseRose else if (item.isWarning) WarningAmber else IncomeEmerald
+                val statusColor = if (item.isExceeded || item.isOverBudget) ExpenseRose else if (item.isWarning) WarningAmber else IncomeEmerald
 
                 GlassRow(
                     isDark = isDark,
@@ -360,7 +487,11 @@ fun BudgetsScreen(
                                         color = if (isDark) TextPrimaryDark else TextPrimaryLight
                                     )
                                     Text(
-                                        text = "Limit: ${CurrencyFormatter.format(item.budget.amount, state.currencySymbol, false)}",
+                                        text = if (item.budget.repeatMonthly) {
+                                            "Limit: ${CurrencyFormatter.format(item.budget.amount, state.currencySymbol, false)} · Repeats monthly"
+                                        } else {
+                                            "Limit: ${CurrencyFormatter.format(item.budget.amount, state.currencySymbol, false)} · One month"
+                                        },
                                         style = MaterialTheme.typography.bodySmall,
                                         color = if (isDark) TextMutedDark else TextMutedLight
                                     )
@@ -444,12 +575,23 @@ fun BudgetsScreen(
 
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
                                 text = "Spent: ${CurrencyFormatter.format(item.spent, state.currencySymbol, false)}",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = if (isDark) TextMutedDark else TextMutedLight
+                            )
+                            Text(
+                                text = if (item.isOverBudget) {
+                                    "${CurrencyFormatter.format(item.overAmount, state.currencySymbol, false)} over"
+                                } else {
+                                    "${CurrencyFormatter.format(item.remaining.coerceAtLeast(0.0), state.currencySymbol, false)} left"
+                                },
+                                fontWeight = FontWeight.SemiBold,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (item.isOverBudget) ExpenseRose else if (isDark) TextPrimaryDark else TextPrimaryLight
                             )
                             Text(
                                 text = "${item.percent.toInt()}%",
@@ -486,43 +628,50 @@ fun BudgetsScreen(
     if (isAddDialogOpen) {
         AddBudgetDialog(
             availableCategories = state.availableCategories,
+            monthName = state.monthName,
             currencySymbol = state.currencySymbol,
             isDark = isDark,
             onDismiss = { isAddDialogOpen = false },
-            onSave = { catId, amt ->
-                viewModel.saveBudget(catId, amt)
+            onSave = { catId, amt, repeatMonthly ->
+                viewModel.saveBudget(catId, amt, repeatMonthly)
                 isAddDialogOpen = false
             }
         )
     }
 
     editingBudget?.let { item ->
-        EditBudgetDialog(
-            item = item,
-            currencySymbol = state.currencySymbol,
-            isDark = isDark,
-            onDismiss = { editingBudget = null },
-            onSave = { newAmount ->
-                viewModel.updateBudget(item.budget.id, item.budget.categoryId, newAmount)
-                editingBudget = null
-            }
-        )
+        key(item.budget.id) {
+            EditBudgetDialog(
+                item = item,
+                monthName = state.monthName,
+                currencySymbol = state.currencySymbol,
+                isDark = isDark,
+                onDismiss = { editingBudget = null },
+                onSave = { newAmount, repeatMonthly, scope ->
+                    viewModel.updateBudget(item.budget.id, item.budget.categoryId, newAmount, repeatMonthly, scope)
+                    editingBudget = null
+                }
+            )
+        }
     }
 }
 
 @Composable
 fun EditBudgetDialog(
     item: BudgetItemUi,
+    monthName: String,
     currencySymbol: String,
     isDark: Boolean = isSystemInDarkTheme(),
     onDismiss: () -> Unit,
-    onSave: (amount: Double) -> Unit
+    onSave: (amount: Double, repeatMonthly: Boolean, scope: BudgetEditScope) -> Unit
 ) {
     val haptic = LocalHapticFeedback.current
     val initialAmt = item.budget.amount
     var amountText by remember {
         mutableStateOf(if (initialAmt % 1.0 == 0.0) initialAmt.toLong().toString() else initialAmt.toString())
     }
+    var repeatMonthly by remember { mutableStateOf(item.budget.repeatMonthly) }
+    var applyScope by remember { mutableStateOf(BudgetEditScope.THIS_MONTH_ONLY) }
 
     val fieldColors = OutlinedTextFieldDefaults.colors(
         focusedContainerColor = if (isDark) Color(0x1AFFFFFF) else Color(0x73FFFFFF),
@@ -625,6 +774,71 @@ fun EditBudgetDialog(
                     colors = fieldColors,
                     modifier = Modifier.fillMaxWidth()
                 )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Repeat every month",
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (isDark) TextPrimaryDark else TextPrimaryLight
+                        )
+                        Text(
+                            text = "Copy this limit when a new month opens",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (isDark) TextMutedDark else TextMutedLight
+                        )
+                    }
+                    Switch(
+                        checked = repeatMonthly,
+                        onCheckedChange = { repeatMonthly = it },
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = Plum900,
+                            checkedTrackColor = Gold500
+                        )
+                    )
+                }
+
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        text = "Apply changes to",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = if (isDark) TextMutedDark else TextMutedLight
+                    )
+                    listOf(
+                        BudgetEditScope.THIS_MONTH_ONLY to "This month only ($monthName)",
+                        BudgetEditScope.THIS_AND_FUTURE_MONTHS to "This month and all future months"
+                    ).forEach { (scopeOption, label) ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable { applyScope = scopeOption }
+                                .padding(horizontal = 6.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            RadioButton(
+                                selected = applyScope == scopeOption,
+                                onClick = { applyScope = scopeOption },
+                                colors = RadioButtonDefaults.colors(
+                                    selectedColor = if (isDark) AppleIndigoLight else AppleIndigo
+                                )
+                            )
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.Medium,
+                                color = if (isDark) TextPrimaryDark else TextPrimaryLight
+                            )
+                        }
+                    }
+                }
             }
         },
         confirmButton = {
@@ -637,7 +851,7 @@ fun EditBudgetDialog(
                     val amt = amountText.toDoubleOrNull()
                     if (amt != null && amt > 0) {
                         isUpdating = true
-                        onSave(amt)
+                        onSave(amt, repeatMonthly, applyScope)
                     }
                 },
                 enabled = !isUpdating && (amountText.toDoubleOrNull() ?: 0.0) > 0,
@@ -658,13 +872,15 @@ fun EditBudgetDialog(
 @Composable
 fun AddBudgetDialog(
     availableCategories: List<CategoryEntity>,
+    monthName: String,
     currencySymbol: String,
     isDark: Boolean = isSystemInDarkTheme(),
     onDismiss: () -> Unit,
-    onSave: (categoryId: String, amount: Double) -> Unit
+    onSave: (categoryId: String, amount: Double, repeatMonthly: Boolean) -> Unit
 ) {
     var selectedCatId by remember { mutableStateOf(availableCategories.firstOrNull()?.id ?: "") }
     var amountText by remember { mutableStateOf("") }
+    var repeatMonthly by remember { mutableStateOf(true) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -676,11 +892,18 @@ fun AddBudgetDialog(
         shape = RoundedCornerShape(26.dp),
         containerColor = if (isDark) SolidFallbackDark else SolidFallbackLight,
         title = {
-            Text(
-                "Set Monthly Target",
-                fontWeight = FontWeight.Bold,
-                color = if (isDark) TextPrimaryDark else TextPrimaryLight
-            )
+            Column {
+                Text(
+                    "Set Monthly Target",
+                    fontWeight = FontWeight.Bold,
+                    color = if (isDark) TextPrimaryDark else TextPrimaryLight
+                )
+                Text(
+                    monthName,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (isDark) TextMutedDark else TextMutedLight
+                )
+            }
         },
         text = {
             Column(
@@ -753,6 +976,34 @@ fun AddBudgetDialog(
                         ),
                         modifier = Modifier.fillMaxWidth()
                     )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Repeat every month",
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (isDark) TextPrimaryDark else TextPrimaryLight
+                            )
+                            Text(
+                                text = "Auto-copy limit to future months",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (isDark) TextMutedDark else TextMutedLight
+                            )
+                        }
+                        Switch(
+                            checked = repeatMonthly,
+                            onCheckedChange = { repeatMonthly = it },
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = Plum900,
+                                checkedTrackColor = Gold500
+                            )
+                        )
+                    }
                 }
             }
         },
@@ -766,7 +1017,7 @@ fun AddBudgetDialog(
                     val amt = amountText.toDoubleOrNull()
                     if (amt != null && amt > 0 && selectedCatId.isNotEmpty()) {
                         isSavingNew = true
-                        onSave(selectedCatId, amt)
+                        onSave(selectedCatId, amt, repeatMonthly)
                     }
                 },
                 enabled = !isSavingNew && availableCategories.isNotEmpty() && selectedCatId.isNotEmpty() && (amountText.toDoubleOrNull() ?: 0.0) > 0,

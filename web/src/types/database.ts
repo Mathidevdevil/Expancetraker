@@ -43,17 +43,30 @@ export interface Transaction {
   trip?: Trip | null;
 }
 
+export type BudgetEditScope = 'single_month' | 'future_months';
+
 export interface Budget {
   id: string;
   user_id: string;
   category_id: string;
   month: number; // 1-12
   year: number;
+  month_start?: string; // YYYY-MM-01
+  repeat_monthly?: boolean; // default true
   amount: number;
   created_at: string;
   updated_at?: string;
   // Joined relation fields
   category?: Category | null;
+}
+
+export interface BudgetAlertLog {
+  id: string;
+  user_id: string;
+  category_id: string;
+  month_start: string; // YYYY-MM-01
+  threshold: 80 | 100;
+  triggered_at: string;
 }
 
 export type CurrencyCode = 'INR' | 'USD' | 'EUR' | 'GBP';

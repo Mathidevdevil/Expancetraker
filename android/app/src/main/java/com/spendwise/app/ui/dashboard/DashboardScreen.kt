@@ -427,6 +427,118 @@ fun DashboardScreen(
             }
         }
 
+        // 3c. Monthly Budget Health & Threshold Alerts (current IST month only)
+        state.budgetSummary?.let { budgetCard ->
+            item {
+                val isOver = budgetCard.totalOverAmount > 0.0
+                val overallPct = budgetCard.overallPercent.toInt()
+                val barColor = if (isOver || overallPct >= 100) ExpenseRose else if (overallPct >= 80) WarningAmber else IncomeEmerald
+                GlassCard(
+                    isDark = isDark,
+                    onClick = onNavigateToBudgets,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 18.dp, vertical = 16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.PieChart,
+                                    contentDescription = "Monthly Budget",
+                                    tint = if (isDark) AppleIndigoLight else AppleIndigo,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Text(
+                                    text = "This Month's Budget",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (isDark) TextPrimaryDark else TextPrimaryLight
+                                )
+                            }
+                            Text(
+                                text = if (isOver) {
+                                    "${CurrencyFormatter.format(budgetCard.totalOverAmount, state.currencySymbol, false)} over"
+                                } else {
+                                    "${CurrencyFormatter.format(budgetCard.totalRemaining.coerceAtLeast(0.0), state.currencySymbol, false)} left"
+                                },
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = if (isOver) ExpenseRose else barColor
+                            )
+                        }
+
+                        Text(
+                            text = "${CurrencyFormatter.format(budgetCard.totalSpent, state.currencySymbol, false)} spent of ${CurrencyFormatter.format(budgetCard.totalLimit, state.currencySymbol, false)} (${overallPct}%)",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (isDark) TextMutedDark else TextMutedLight
+                        )
+
+                        LinearProgressIndicator(
+                            progress = { (budgetCard.overallPercent / 100f).coerceIn(0f, 1f) },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(6.dp)
+                                .clip(RoundedCornerShape(3.dp)),
+                            color = barColor,
+                            trackColor = if (isDark) Color(0x26FFFFFF) else Color(0x330F172A)
+                        )
+
+                        if (state.budgetAlerts.isNotEmpty()) {
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                state.budgetAlerts.take(3).forEach { alert ->
+                                    val alertColor = if (alert.isExceeded) ExpenseRose else WarningAmber
+                                    Surface(
+                                        shape = RoundedCornerShape(10.dp),
+                                        color = alertColor.copy(alpha = if (isDark) 0.18f else 0.12f)
+                                    ) {
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(horizontal = 10.dp, vertical = 6.dp),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Text(
+                                                text = if (alert.isExceeded) {
+                                                    "${alert.categoryName}: ${CurrencyFormatter.format(alert.overAmount.coerceAtLeast(0.0), state.currencySymbol, false)} over limit"
+                                                } else {
+                                                    "${alert.categoryName}: ${alert.percent.toInt()}% of budget used"
+                                                },
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = alertColor,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                            Spacer(modifier = Modifier.width(8.dp))
+                                            Text(
+                                                text = if (alert.isExceeded) "100%+" else "80%+",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.Bold,
+                                                color = alertColor
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
         // 4. Category Spending Donut Chart + Legend
         if (state.topCategories.isNotEmpty()) {
             item {

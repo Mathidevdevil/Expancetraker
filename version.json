@@ -1,7 +1,7 @@
 {
-  "version_code": 16,
-  "version_name": "1.2.2",
-  "apk_url": "https://raw.githubusercontent.com/Mathidevdevil/Expancetraker/main/release/spendwise-v1.2.2.apk",
-  "changelog": "• Fixed category budgets creation, period deduplication, and inline editing across Web and Android\n• Fixed editing Income & Expense transactions in place without creating duplicates or stale form values\n• Edit recent transactions directly from the Overview card on both Web and Android\n• Improved touch targets, cloud RLS migration on local edits, and loan payment synchronization",
+  "version_code": 17,
+  "version_name": "1.2.3",
+  "apk_url": "https://raw.githubusercontent.com/Mathidevdevil/Expancetraker/main/release/spendwise-v1.2.3.apk",
+  "changelog": "• Per-month category budgets: every month keeps independent limits with reactive IST expense tracking\n• Month switcher on Budgets plus instant remaining / over-budget status on Budgets and Overview\n• Recurring monthly limits ('Repeat every month') & edit scope ('This month only' or 'This and future months')\n• Once-per-month 80% / 100% category threshold alerts with Room v3 & Supabase schema migrations",
   "is_mandatory": false
 }

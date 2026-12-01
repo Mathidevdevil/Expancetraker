@@ -6,6 +6,7 @@ import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
 import android.util.Log
+import com.spendwise.app.budgets.BudgetAlertManager
 import com.spendwise.app.data.local.AppDatabase
 import com.spendwise.app.data.local.SecurePrefsHelper
 import com.spendwise.app.data.model.*
@@ -15,6 +16,8 @@ import com.spendwise.app.loans.LoanCalcPayment
 import com.spendwise.app.loans.LoanCalculator
 import com.spendwise.app.loans.PartPaymentMode
 import com.spendwise.app.loans.RateChange
+import com.spendwise.app.util.BudgetEditScope
+import com.spendwise.app.util.FinanceCalculator
 import io.github.jan.supabase.gotrue.auth
 import io.github.jan.supabase.postgrest.from
 import kotlinx.serialization.json.Json
@@ -28,6 +31,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -54,6 +58,7 @@ class FinanceRepository @Inject constructor(
     private val categoryDao = appDatabase.categoryDao()
     private val transactionDao = appDatabase.transactionDao()
     private val budgetDao = appDatabase.budgetDao()
+    private val budgetAlertLogDao = appDatabase.budgetAlertLogDao()
     private val tripDao = appDatabase.tripDao()
     private val loanDao = appDatabase.loanDao()
     private val loanPaymentDao = appDatabase.loanPaymentDao()
@@ -228,6 +233,7 @@ class FinanceRepository @Inject constructor(
     suspend fun clearAllUserData() {
         transactionDao.clearAllTransactions()
         budgetDao.clearAllBudgets()
+        budgetAlertLogDao.clearAllAlertLogs()
         tripDao.clearAllTrips()
         loanPaymentDao.clearAllLoanPayments()
         loanDao.clearAllLoans()
@@ -328,13 +334,17 @@ class FinanceRepository @Inject constructor(
     }
 
     val allCategories: Flow<List<CategoryEntity>> = categoryDao.getAllCategories().map { deduplicateCategories(it) }
+    val allTransactions: Flow<List<TransactionEntity>> = transactionDao.getAllTransactions()
     val allTrips: Flow<List<TripEntity>> = tripDao.getAllTrips()
     val allBudgets: Flow<List<BudgetEntity>> = budgetDao.getAllBudgets()
     val allLoans: Flow<List<LoanEntity>> = loanDao.getAllLoans()
     val allLoanPayments: Flow<List<LoanPaymentEntity>> = loanPaymentDao.getAllLoanPayments()
 
     fun getBudgetsForMonth(month: Int, year: Int): Flow<List<BudgetEntity>> =
-        budgetDao.getBudgetsForMonth(month, year)
+        budgetDao.getBudgetsForMonth(month, year, FinanceCalculator.formatMonthStart(year, month))
+
+    fun getBudgetAlertLogsForMonth(monthStart: String): Flow<List<BudgetAlertLogEntity>> =
+        budgetAlertLogDao.getAlertLogsForMonth(monthStart)
 
     fun getTransactionsForTrip(tripId: String): Flow<List<TransactionEntity>> =
         transactionDao.getTransactionsForTrip(tripId)
@@ -458,10 +468,11 @@ class FinanceRepository @Inject constructor(
                 for (b in pendingBudgets) {
                     try {
                         val targetBudget = b.copy(
-                            userId = if (b.userId == "user@spendwise.app" && currentUserId != "user@spendwise.app") {
+                            userId = if ((b.userId == "user@spendwise.app" || b.userId == "default-user" || b.userId.isBlank()) && currentUserId != "user@spendwise.app") {
                                 currentUserId
                             } else b.userId,
                             categoryId = resolveCanonicalCategoryId(b.categoryId) ?: b.categoryId,
+                            monthStart = FinanceCalculator.resolveMonthStart(b),
                             createdAt = b.createdAt.ifBlank { nowIsoUtc() }
                         )
                         ensureParentsExistInCloud(targetBudget.categoryId, null, currentUserId)
@@ -481,6 +492,16 @@ class FinanceRepository @Inject constructor(
                         budgetDao.deletePermanently(b.id)
                     } catch (e: Exception) {
                         Log.w("FinanceRepository", "Failed deleting remote budget ${b.id}: ${e.message}")
+                    }
+                }
+
+                for (log in budgetAlertLogDao.getPendingSyncAlertLogs()) {
+                    runCatching {
+                        val cleanLog = log.copy(
+                            userId = if (log.userId.isBlank() || log.userId == "user@spendwise.app") currentUserId else log.userId
+                        )
+                        client.from("budget_alert_logs").upsert(cleanLog)
+                        budgetAlertLogDao.updateSyncStatus(cleanLog.id, SyncStatus.SYNCED)
                     }
                 }
             } catch (e: Exception) {
@@ -622,7 +643,9 @@ class FinanceRepository @Inject constructor(
                         budgetDao.getPendingSyncBudgets().map { it.id } +
                         budgetDao.getPendingDeleteBudgets().map { it.id }
                     ).toSet()
-                    val safeBudgets = remoteBudgets.filter { !pendingBudgetIds.contains(it.id) }
+                    val safeBudgets = remoteBudgets
+                        .filter { !pendingBudgetIds.contains(it.id) }
+                        .map { b -> b.copy(monthStart = FinanceCalculator.resolveMonthStart(b)) }
                     if (safeBudgets.isNotEmpty()) {
                         budgetDao.insertAll(safeBudgets)
                     }
@@ -632,6 +655,15 @@ class FinanceRepository @Inject constructor(
                         budgetDao.deleteSyncedByIds(chunk)
                     }
                     Log.i("FinanceRepository", "Synced ${remoteBudgets.size} budgets from Supabase")
+
+                    runCatching {
+                        val remoteAlertLogs = client.from("budget_alert_logs").select {
+                            filter { isIn("user_id", userIds) }
+                        }.decodeList<BudgetAlertLogEntity>()
+                        if (remoteAlertLogs.isNotEmpty()) {
+                            budgetAlertLogDao.insertAll(remoteAlertLogs)
+                        }
+                    }
                 } catch (e: Exception) {
                     Log.w("FinanceRepository", "Error fetching remote budgets: ${e.message}")
                 }
@@ -701,6 +733,7 @@ class FinanceRepository @Inject constructor(
                 } catch (e: Exception) {
                     Log.w("FinanceRepository", "Error fetching remote loans: ${e::class.java.simpleName}")
                 }
+                ensureLegacyBudgetsMigrated12Months()
             } catch (e: Exception) {
                 Log.e("FinanceRepository", "Cloud sync exception: ${e.message}", e)
             }
@@ -788,6 +821,7 @@ class FinanceRepository @Inject constructor(
                 }
             }
         }
+        evaluateAndLogCurrentMonthBudgetAlerts()
         return tx.id
     }
 
@@ -811,6 +845,7 @@ class FinanceRepository @Inject constructor(
                 }
             }
         }
+        evaluateAndLogCurrentMonthBudgetAlerts()
     }
 
     suspend fun updateTransaction(transaction: TransactionEntity) {
@@ -864,6 +899,7 @@ class FinanceRepository @Inject constructor(
                 }
             }
         }
+        evaluateAndLogCurrentMonthBudgetAlerts()
     }
 
     suspend fun deleteTransaction(id: String) {
@@ -927,36 +963,195 @@ class FinanceRepository @Inject constructor(
         month: Int,
         year: Int,
         amount: Double,
-        existingId: String? = null
+        existingId: String? = null,
+        repeatMonthly: Boolean = true,
+        scope: BudgetEditScope = BudgetEditScope.THIS_MONTH_ONLY
     ) {
         if (month !in 1..12 || year !in 2000..2100 || !amount.isFinite() || amount < 0.0) return
         val currentUserId = getEffectiveUserId()
         val canonicalCatId = resolveCanonicalCategoryId(categoryId) ?: categoryId
-        val existingRow = budgetDao.getBudgetForCategoryAndPeriod(canonicalCatId, month, year)
-        val resolvedId = existingId ?: existingRow?.id ?: UUID.randomUUID().toString()
-        val budget = BudgetEntity(
-            id = resolvedId,
-            userId = currentUserId,
+        val allExisting = budgetDao.getAllBudgetsOnce()
+        val toSave = FinanceCalculator.applyBudgetEditScope(
+            allBudgets = allExisting,
             categoryId = canonicalCatId,
-            month = month,
-            year = year,
-            amount = amount,
-            createdAt = existingRow?.createdAt?.takeIf { it.isNotBlank() } ?: nowIsoUtc(),
-            syncStatus = if (existingId != null || existingRow != null) SyncStatus.PENDING_UPDATE else SyncStatus.PENDING_INSERT
-        )
-        budgetDao.insertOrUpdate(budget)
+            targetYear = year,
+            targetMonth = month,
+            newAmount = amount,
+            repeatMonthly = repeatMonthly,
+            scope = scope,
+            userId = currentUserId,
+            existingId = existingId,
+            createdAt = nowIsoUtc()
+        ).map { row ->
+            row.copy(
+                userId = if (row.userId.isBlank() || row.userId == "default-user" || row.userId == "user@spendwise.app") {
+                    currentUserId
+                } else row.userId,
+                monthStart = FinanceCalculator.resolveMonthStart(row)
+            )
+        }
+        if (toSave.isEmpty()) return
+        budgetDao.insertAll(toSave)
 
         if (supabaseProvider.isConfigured && currentUserId != "demo-user") {
             withContext(Dispatchers.IO) {
                 try {
                     ensureParentsExistInCloud(canonicalCatId, null, currentUserId)
-                    supabaseProvider.getClient().from("budgets").upsert(budget)
-                    budgetDao.insertOrUpdate(budget.copy(syncStatus = SyncStatus.SYNCED))
+                    for (b in toSave) {
+                        supabaseProvider.getClient().from("budgets").upsert(b)
+                        budgetDao.insertOrUpdate(b.copy(syncStatus = SyncStatus.SYNCED))
+                    }
                 } catch (e: Exception) {
                     Log.w("FinanceRepository", "Error uploading budget to Supabase: ${e.message}")
                 }
             }
         }
+        evaluateAndLogCurrentMonthBudgetAlerts()
+    }
+
+    /**
+     * Non-destructive one-time backfill assigning any legacy budgets to current IST month
+     * + next 11 months (12 months total) with repeatMonthly preserved.
+     */
+    suspend fun ensureLegacyBudgetsMigrated12Months() {
+        val currentUserId = getEffectiveUserId()
+        val migrationKey = "budgets_monthly_12m_migrated_$currentUserId"
+        if (prefs.getBoolean(migrationKey, false)) return
+
+        val existing = budgetDao.getAllBudgetsOnce().map {
+            it.copy(monthStart = FinanceCalculator.resolveMonthStart(it))
+        }
+        if (existing.isEmpty()) return
+
+        // First backfill empty monthStart on existing rows cleanly without changing IDs
+        val missingStartRows = budgetDao.getAllBudgetsOnce().filter { it.monthStart.isBlank() }.map {
+            it.copy(
+                monthStart = FinanceCalculator.resolveMonthStart(it),
+                syncStatus = if (it.syncStatus == SyncStatus.SYNCED) SyncStatus.PENDING_UPDATE else it.syncStatus
+            )
+        }
+        if (missingStartRows.isNotEmpty()) {
+            budgetDao.insertAll(missingStartRows)
+        }
+
+        val currentIst = FinanceCalculator.currentIstYearMonth()
+        val additions = FinanceCalculator.planLegacyBudgets12Months(
+            existingBudgets = existing,
+            currentIstYm = currentIst,
+            userId = currentUserId,
+            createdAt = nowIsoUtc()
+        )
+        if (additions.isNotEmpty()) {
+            budgetDao.insertAll(additions)
+            if (supabaseProvider.isConfigured && currentUserId != "demo-user") {
+                withContext(Dispatchers.IO) {
+                    runCatching {
+                        for (b in additions) {
+                            supabaseProvider.getClient().from("budgets").upsert(b)
+                            budgetDao.updateSyncStatus(b.id, SyncStatus.SYNCED)
+                        }
+                    }
+                }
+            }
+        }
+        prefs.putBoolean(migrationKey, true)
+    }
+
+    /**
+     * Copies recurring category limits (repeatMonthly = true, 0 spent) into targetYear/targetMonth
+     * when that month has no budgets configured yet.
+     */
+    suspend fun ensureMonthBudgetsInitialized(targetYear: Int, targetMonth: Int) {
+        if (targetMonth !in 1..12 || targetYear !in 2000..2100) return
+        val currentUserId = getEffectiveUserId()
+        val allBudgets = budgetDao.getAllBudgetsOnce()
+        val copies = FinanceCalculator.planRecurringMonthBudgets(
+            allBudgets = allBudgets,
+            targetYear = targetYear,
+            targetMonth = targetMonth,
+            userId = currentUserId,
+            createdAt = nowIsoUtc()
+        )
+        if (copies.isEmpty()) return
+
+        budgetDao.insertAll(copies)
+        if (supabaseProvider.isConfigured && currentUserId != "demo-user") {
+            withContext(Dispatchers.IO) {
+                runCatching {
+                    for (b in copies) {
+                        ensureParentsExistInCloud(b.categoryId, null, currentUserId)
+                        supabaseProvider.getClient().from("budgets").upsert(b)
+                        budgetDao.updateSyncStatus(b.id, SyncStatus.SYNCED)
+                    }
+                }
+            }
+        }
+    }
+
+    suspend fun evaluateAndLogCurrentMonthBudgetAlerts() {
+        val currentIst = FinanceCalculator.currentIstYearMonth()
+        val year = currentIst.year
+        val month = currentIst.monthValue
+        val monthStart = FinanceCalculator.formatMonthStart(year, month)
+        val currentUserId = getEffectiveUserId()
+
+        val monthBudgets = budgetDao.getBudgetsForMonthOnce(month, year, monthStart)
+        if (monthBudgets.isEmpty()) return
+
+        val cats = deduplicateCategories(categoryDao.getAllCategories().first())
+        val txs = transactionDao.getAllTransactions().first()
+        val existingLogs = budgetAlertLogDao.getAlertLogsForMonthOnce(monthStart)
+        val newAlerts = FinanceCalculator.evaluateNewBudgetAlerts(
+            budgets = monthBudgets,
+            transactions = txs,
+            existingLogs = existingLogs,
+            targetYear = year,
+            targetMonth = month
+        )
+        if (newAlerts.isEmpty()) return
+
+        val nowIso = nowIsoUtc()
+        val newLogs = mutableListOf<BudgetAlertLogEntity>()
+        val existingKeys = existingLogs.map { "${it.categoryId}|${it.threshold}" }.toSet()
+        for (alert in newAlerts) {
+            if (alert.threshold == 100 && !existingKeys.contains("${alert.categoryId}|80")) {
+                newLogs.add(
+                    BudgetAlertLogEntity(
+                        userId = currentUserId,
+                        categoryId = alert.categoryId,
+                        monthStart = monthStart,
+                        threshold = 80,
+                        triggeredAt = nowIso,
+                        syncStatus = SyncStatus.PENDING_INSERT
+                    )
+                )
+            }
+            newLogs.add(
+                BudgetAlertLogEntity(
+                    userId = currentUserId,
+                    categoryId = alert.categoryId,
+                    monthStart = monthStart,
+                    threshold = alert.threshold,
+                    triggeredAt = nowIso,
+                    syncStatus = SyncStatus.PENDING_INSERT
+                )
+            )
+        }
+        budgetAlertLogDao.insertAll(newLogs)
+
+        if (supabaseProvider.isConfigured && currentUserId != "demo-user") {
+            withContext(Dispatchers.IO) {
+                runCatching {
+                    for (log in newLogs) {
+                        supabaseProvider.getClient().from("budget_alert_logs").upsert(log)
+                        budgetAlertLogDao.updateSyncStatus(log.id, SyncStatus.SYNCED)
+                    }
+                }
+            }
+        }
+
+        val catNames = cats.associate { it.id to it.name }
+        BudgetAlertManager.dispatchAlerts(context, newAlerts, catNames, selectedCurrencySymbol)
     }
 
     suspend fun deleteBudget(id: String) {

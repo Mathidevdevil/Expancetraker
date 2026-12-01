@@ -4,7 +4,11 @@ import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useFinance } from '@/context/finance-context';
 import { formatCurrency, formatFriendlyDate, formatDate } from '@/lib/utils';
-import { computeDashboardSummary } from '@/lib/finance-math';
+import {
+  computeDashboardSummary,
+  computeMonthlyBudgets,
+  getCurrentIstYearMonth,
+} from '@/lib/finance-math';
 import { calculateLoanSummary, formatInrPaise, formatLoanDateShort } from '@/lib/loan-calculator';
 import { CategoryIcon } from '@/components/category-icon';
 import { EditProfileModal } from '@/components/edit-profile-modal';
@@ -24,6 +28,7 @@ import {
   Landmark,
   ChevronRight,
   Edit2,
+  PieChart,
 } from 'lucide-react';
 
 export default function DashboardPage() {
@@ -33,16 +38,17 @@ export default function DashboardPage() {
   const [isManualQuickAddOpen, setIsManualQuickAddOpen] = useState(false);
   const [editingTx, setEditingTx] = useState<Transaction | null>(null);
 
-  const currentDate = new Date();
-  const currentMonth = currentDate.getMonth() + 1;
-  const currentYear = currentDate.getFullYear();
+  const { year: currentYear, month: currentMonth } = useMemo(() => getCurrentIstYearMonth(), []);
+  const currentDate = useMemo(() => new Date(currentYear, currentMonth - 1, 1), [currentYear, currentMonth]);
 
-  // Statistics calculation (exact integer paise, calendar-date safe)
+  // Statistics calculation (exact integer paise, IST calendar-date safe)
   const {
     totalBalance,
     monthlyIncome,
     monthlyExpense,
     categorySpending,
+    budgetSummary,
+    budgetAlerts,
     groupedTransactions,
   } = useMemo(() => {
     const summary = computeDashboardSummary(
@@ -51,6 +57,26 @@ export default function DashboardPage() {
       currentYear,
       currentMonth
     );
+
+    const budgetAgg = computeMonthlyBudgets(
+      budgets,
+      transactions,
+      currentYear,
+      currentMonth
+    );
+
+    const alerts = budgetAgg.items
+      .filter((item) => item.status !== 'normal' || item.isOverBudget)
+      .map((item) => {
+        const cat = categories.find((c) => c.id === item.budget.category_id);
+        return {
+          id: item.budget.id,
+          categoryName: cat?.name || 'Category',
+          percent: item.percent,
+          overAmount: item.overAmount,
+          isOver: item.isOverBudget || item.status === 'exceeded',
+        };
+      });
 
     // Group recent transactions by friendly date
     const recent = transactions.slice(0, 10);
@@ -66,9 +92,11 @@ export default function DashboardPage() {
       monthlyIncome: summary.monthlyIncome,
       monthlyExpense: summary.monthlyExpense,
       categorySpending: summary.categorySpending,
+      budgetSummary: budgetAgg,
+      budgetAlerts: alerts,
       groupedTransactions: groups,
     };
-  }, [transactions, categories, currentMonth, currentYear]);
+  }, [transactions, categories, budgets, currentMonth, currentYear]);
 
   // Greeting based on time
   const greeting = useMemo(() => {
@@ -271,6 +299,70 @@ export default function DashboardPage() {
               </div>
               <ChevronRight className="w-5 h-5 text-muted-foreground shrink-0" />
             </div>
+          </Link>
+        );
+      })()}
+
+      {/* 3c. Current IST Month Budget Summary & Alerts (only rendered when current month has budgets) */}
+      {budgetSummary.items.length > 0 && (() => {
+        const isOver = budgetSummary.totalOverAmount > 0;
+        const pct = budgetSummary.overallPercent;
+        const barColor = isOver || pct >= 100 ? 'bg-rose-500' : pct >= 80 ? 'bg-amber-500' : 'bg-emerald-500';
+        const statusColor = isOver || pct >= 100 ? 'text-rose-500' : pct >= 80 ? 'text-amber-500' : 'text-emerald-500';
+
+        return (
+          <Link
+            href="/budgets"
+            data-testid="overview-budgets-card"
+            className="block p-5 sm:p-6 rounded-3xl fintech-card fintech-card-hover transition-all space-y-3"
+          >
+            <div className="flex items-center justify-between gap-4">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-10 h-10 rounded-2xl bg-primary/15 text-primary flex items-center justify-center shrink-0">
+                  <PieChart className="w-5 h-5" />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                    This Month&apos;s Budget
+                  </p>
+                  <p className="text-sm font-semibold text-foreground truncate tabular-nums">
+                    {formatCurrency(budgetSummary.totalSpent, currency.symbol, false)} spent of {formatCurrency(budgetSummary.totalLimit, currency.symbol, false)}
+                  </p>
+                </div>
+              </div>
+              <span className={`text-sm font-bold shrink-0 tabular-nums ${statusColor}`}>
+                {isOver
+                  ? `${formatCurrency(budgetSummary.totalOverAmount, currency.symbol, false)} over`
+                  : `${formatCurrency(Math.max(budgetSummary.totalRemaining, 0), currency.symbol, false)} left`}
+              </span>
+            </div>
+
+            <div className="h-2 w-full rounded-full bg-secondary overflow-hidden">
+              <div
+                className={`h-full rounded-full transition-all duration-500 ${barColor}`}
+                style={{ width: `${Math.min(pct, 100)}%` }}
+              />
+            </div>
+
+            {budgetAlerts.length > 0 && (
+              <div className="flex flex-wrap gap-2 pt-1">
+                {budgetAlerts.slice(0, 3).map((alert) => (
+                  <span
+                    key={alert.id}
+                    className={`px-2.5 py-1 rounded-xl text-[11px] font-bold border ${
+                      alert.isOver
+                        ? 'bg-rose-500/10 text-rose-500 border-rose-500/20'
+                        : 'bg-amber-500/10 text-amber-500 border-amber-500/20'
+                    }`}
+                  >
+                    {alert.categoryName}:{' '}
+                    {alert.isOver
+                      ? `${formatCurrency(alert.overAmount, currency.symbol, false)} over`
+                      : `${alert.percent.toFixed(0)}% used`}
+                  </span>
+                ))}
+              </div>
+            )}
           </Link>
         );
       })()}

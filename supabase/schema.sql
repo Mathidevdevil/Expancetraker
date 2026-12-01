@@ -56,17 +56,31 @@ create table public.transactions (
     updated_at timestamptz not null default now()
 );
 
--- 6. Create Budgets Table (Monthly category budgets)
+-- 6. Create Budgets Table (Monthly category budgets, never stores spent)
 create table public.budgets (
     id text primary key default gen_random_uuid()::text,
     user_id text not null,
     category_id text references public.categories(id) on delete cascade not null,
     month integer not null check (month between 1 and 12),
     year integer not null check (year between 2000 and 2100),
+    month_start date not null default make_date(2026, 1, 1),
+    repeat_monthly boolean not null default true,
     amount numeric(12, 2) not null check (amount >= 0),
     created_at timestamptz not null default now(),
     updated_at timestamptz not null default now(),
-    unique (user_id, category_id, month, year)
+    unique (user_id, category_id, month, year),
+    unique (user_id, category_id, month_start)
+);
+
+-- 6b. Budget Alert Log Table (once per category per month per threshold)
+create table public.budget_alert_logs (
+    id text primary key default gen_random_uuid()::text,
+    user_id text not null,
+    category_id text references public.categories(id) on delete cascade not null,
+    month_start date not null,
+    threshold integer not null check (threshold in (80, 100)),
+    triggered_at timestamptz not null default now(),
+    unique (user_id, category_id, month_start, threshold)
 );
 
 -- 7. Indexes for High Performance Queries
@@ -75,6 +89,8 @@ create index if not exists idx_transactions_user_date on public.transactions(use
 create index if not exists idx_transactions_category on public.transactions(category_id);
 create index if not exists idx_transactions_trip on public.transactions(trip_id);
 create index if not exists idx_budgets_user_period on public.budgets(user_id, year, month);
+create index if not exists idx_budgets_user_month_start on public.budgets(user_id, month_start);
+create index if not exists idx_budget_alert_logs_user_month on public.budget_alert_logs(user_id, month_start);
 create index if not exists idx_trips_user on public.trips(user_id);
 
 -- 8. Updated At Trigger Function
@@ -152,6 +168,43 @@ create policy "budgets_select_own" on public.budgets for select to authenticated
 create policy "budgets_insert_own" on public.budgets for insert to authenticated with check ((select auth.uid())::text = user_id);
 create policy "budgets_update_own" on public.budgets for update to authenticated using ((select auth.uid())::text = user_id) with check ((select auth.uid())::text = user_id);
 create policy "budgets_delete_own" on public.budgets for delete to authenticated using ((select auth.uid())::text = user_id);
+
+revoke all on table public.budget_alert_logs from anon;
+grant select, insert, update, delete on table public.budget_alert_logs to authenticated;
+alter table public.budget_alert_logs enable row level security;
+
+create policy "budget_alert_logs_select_own" on public.budget_alert_logs for select to authenticated using ((select auth.uid())::text = user_id);
+create policy "budget_alert_logs_insert_own" on public.budget_alert_logs for insert to authenticated with check ((select auth.uid())::text = user_id);
+create policy "budget_alert_logs_update_own" on public.budget_alert_logs for update to authenticated using ((select auth.uid())::text = user_id) with check ((select auth.uid())::text = user_id);
+create policy "budget_alert_logs_delete_own" on public.budget_alert_logs for delete to authenticated using ((select auth.uid())::text = user_id);
+
+drop view if exists public.budget_monthly_status;
+create view public.budget_monthly_status
+with (security_invoker = true) as
+select
+    b.id,
+    b.user_id,
+    b.category_id,
+    b.month,
+    b.year,
+    b.month_start,
+    b.repeat_monthly,
+    b.amount as limit_amount,
+    coalesce(sum(t.amount), 0)::numeric(12, 2) as spent_amount,
+    (b.amount - coalesce(sum(t.amount), 0))::numeric(12, 2) as remaining_amount,
+    case
+        when b.amount > 0 then round((coalesce(sum(t.amount), 0) / b.amount) * 100.0, 2)
+        else 0
+    end as percent_used
+from public.budgets b
+left join public.transactions t
+    on t.user_id = b.user_id
+   and t.category_id = b.category_id
+   and lower(trim(t.type)) = 'expense'
+   and date_trunc('month', t.date::timestamp)::date = b.month_start
+group by b.id, b.user_id, b.category_id, b.month, b.year, b.month_start, b.repeat_monthly, b.amount;
+
+grant select on public.budget_monthly_status to authenticated;
 
 -- 10. Direct Seed Global Default Categories (Accessible by all users)
 insert into public.categories (id, user_id, name, type, icon, color, is_default) values

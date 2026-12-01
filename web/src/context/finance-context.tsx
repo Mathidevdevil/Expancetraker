@@ -5,6 +5,8 @@ import {
   Category,
   Transaction,
   Budget,
+  BudgetAlertLog,
+  BudgetEditScope,
   Trip,
   Loan,
   LoanPayment,
@@ -21,7 +23,16 @@ import {
   resolveLoanStatusAfterPayments,
   unlinkPaymentByTransactionId,
 } from '@/lib/loan-linkage';
-import { deduplicateById } from '@/lib/finance-math';
+import {
+  applyBudgetEditScope,
+  deduplicateById,
+  evaluateNewBudgetAlerts,
+  formatMonthStart,
+  getCurrentIstYearMonth,
+  planLegacyBudgets12Months,
+  planRecurringMonthBudgets,
+  resolveBudgetMonthStart,
+} from '@/lib/finance-math';
 import { DEFAULT_CATEGORIES, INITIAL_TRANSACTIONS, INITIAL_BUDGETS, INITIAL_TRIPS } from '@/lib/supabase/mock-data';
 import { createClient, isSupabaseConfigured } from '@/lib/supabase/client';
 
@@ -66,7 +77,15 @@ interface FinanceContextType {
   updateCategory: (id: string, cat: Partial<Category>) => Promise<void>;
   deleteCategory: (id: string) => Promise<void>;
   // Budgets
-  setCategoryBudget: (categoryId: string, month: number, year: number, amount: number) => Promise<void>;
+  budgetAlertLogs: BudgetAlertLog[];
+  setCategoryBudget: (
+    categoryId: string,
+    month: number,
+    year: number,
+    amount: number,
+    options?: { repeatMonthly?: boolean; scope?: BudgetEditScope; existingId?: string | null }
+  ) => Promise<void>;
+  ensureMonthBudgetsInitialized: (year: number, month: number) => Promise<void>;
   deleteBudget: (id: string) => Promise<void>;
   // Trips
   addTrip: (trip: Omit<Trip, 'id' | 'created_at' | 'user_id'>) => Promise<Trip>;
@@ -140,6 +159,7 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
   const [categories, setCategories] = useState<Category[]>(DEFAULT_CATEGORIES);
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [budgets, setBudgets] = useState<Budget[]>([]);
+  const [budgetAlertLogs, setBudgetAlertLogs] = useState<BudgetAlertLog[]>([]);
   const [trips, setTrips] = useState<Trip[]>([]);
   const [loans, setLoans] = useState<Loan[]>([]);
   const [loanPayments, setLoanPayments] = useState<LoanPayment[]>([]);
@@ -195,6 +215,7 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
       const storedCats = localStorage.getItem(`${LOCAL_STORAGE_KEY_PREFIX}categories`);
       const storedTxs = localStorage.getItem(`${LOCAL_STORAGE_KEY_PREFIX}transactions`);
       const storedBudgets = localStorage.getItem(`${LOCAL_STORAGE_KEY_PREFIX}budgets`);
+      const storedBudgetAlerts = localStorage.getItem(`${LOCAL_STORAGE_KEY_PREFIX}budget_alert_logs`);
       const storedTrips = localStorage.getItem(`${LOCAL_STORAGE_KEY_PREFIX}trips`);
       const storedLoans = localStorage.getItem(`${LOCAL_STORAGE_KEY_PREFIX}loans`);
       const storedLoanPayments = localStorage.getItem(`${LOCAL_STORAGE_KEY_PREFIX}loan_payments`);
@@ -205,7 +226,15 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
         setCategories(deduplicateCategories([...DEFAULT_CATEGORIES, ...parsedCats], currentIds));
       }
       if (storedTxs) setTransactions(deduplicateById(JSON.parse(storedTxs)));
-      if (storedBudgets) setBudgets(deduplicateById(JSON.parse(storedBudgets)));
+      if (storedBudgets) {
+        const parsedBudgets = (JSON.parse(storedBudgets) as Budget[]).map((b) => ({
+          ...b,
+          month_start: resolveBudgetMonthStart(b),
+          repeat_monthly: b.repeat_monthly !== false,
+        }));
+        setBudgets(deduplicateById(parsedBudgets));
+      }
+      if (storedBudgetAlerts) setBudgetAlertLogs(deduplicateById(JSON.parse(storedBudgetAlerts)));
       if (storedTrips) setTrips(deduplicateById(JSON.parse(storedTrips)));
       if (storedLoans) setLoans(deduplicateById(JSON.parse(storedLoans)));
       if (storedLoanPayments) setLoanPayments(deduplicateById(JSON.parse(storedLoanPayments)));
@@ -246,7 +275,7 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
           if (stored) {
             try {
               const p = JSON.parse(stored);
-              if (p?.email) {
+              if (p?.email && p.email !== 'demo-user') {
                 await fetchRemoteData(p.email);
               }
             } catch (_) {}
@@ -298,11 +327,12 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
       const queryIds = ids.length > 0 ? ids : [userId];
 
       const catFilter = ['user_id.is.null', ...queryIds.map((id) => `user_id.eq.${id}`)].join(',');
-      const [catsRes, tripsRes, txsRes, budgetsRes, loansRes, loanPaysRes] = await Promise.all([
+      const [catsRes, tripsRes, txsRes, budgetsRes, alertLogsRes, loansRes, loanPaysRes] = await Promise.all([
         supabase.from('categories').select('*').or(catFilter).order('created_at', { ascending: true }),
         supabase.from('trips').select('*').in('user_id', queryIds).order('start_date', { ascending: false }),
         supabase.from('transactions').select('*').in('user_id', queryIds).order('date', { ascending: false }),
         supabase.from('budgets').select('*').in('user_id', queryIds),
+        supabase.from('budget_alert_logs').select('*').in('user_id', queryIds),
         supabase.from('loans').select('*').in('user_id', queryIds).order('created_at', { ascending: false }),
         supabase.from('loan_payments').select('*').in('user_id', queryIds).order('date', { ascending: false }),
       ]);
@@ -313,7 +343,18 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
       }
       if (tripsRes.data) setTrips(deduplicateById(tripsRes.data as Trip[]));
       if (txsRes.data) setTransactions(deduplicateById(txsRes.data as Transaction[]));
-      if (budgetsRes.data) setBudgets(deduplicateById(budgetsRes.data as Budget[]));
+      if (budgetsRes.data) {
+        setBudgets(
+          deduplicateById(
+            (budgetsRes.data as Budget[]).map((b) => ({
+              ...b,
+              month_start: resolveBudgetMonthStart(b),
+              repeat_monthly: b.repeat_monthly !== false,
+            }))
+          )
+        );
+      }
+      if (alertLogsRes.data) setBudgetAlertLogs(deduplicateById(alertLogsRes.data as BudgetAlertLog[]));
       if (loansRes.data) setLoans(deduplicateById(loansRes.data as Loan[]));
       if (loanPaysRes.data) setLoanPayments(deduplicateById(loanPaysRes.data as LoanPayment[]));
     } catch (e) {
@@ -367,11 +408,26 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
         { event: '*', schema: 'public', table: 'budgets', filter: `user_id=eq.${user.id}` },
         (payload) => {
           if (payload.eventType === 'INSERT') {
-            setBudgets((prev) => [...prev.filter((b) => b.id !== payload.new.id), payload.new as Budget]);
+            const b = payload.new as Budget;
+            const norm = { ...b, month_start: resolveBudgetMonthStart(b), repeat_monthly: b.repeat_monthly !== false };
+            setBudgets((prev) => deduplicateById([...prev.filter((x) => x.id !== norm.id), norm]));
           } else if (payload.eventType === 'UPDATE') {
-            setBudgets((prev) => prev.map((b) => (b.id === payload.new.id ? (payload.new as Budget) : b)));
+            const b = payload.new as Budget;
+            const norm = { ...b, month_start: resolveBudgetMonthStart(b), repeat_monthly: b.repeat_monthly !== false };
+            setBudgets((prev) => deduplicateById(prev.map((x) => (x.id === norm.id ? norm : x))));
           } else if (payload.eventType === 'DELETE') {
             setBudgets((prev) => prev.filter((b) => b.id !== payload.old.id));
+          }
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'budget_alert_logs', filter: `user_id=eq.${user.id}` },
+        (payload) => {
+          if (payload.eventType === 'INSERT') {
+            setBudgetAlertLogs((prev) => deduplicateById([...prev, payload.new as BudgetAlertLog]));
+          } else if (payload.eventType === 'DELETE') {
+            setBudgetAlertLogs((prev) => prev.filter((l) => l.id !== payload.old.id));
           }
         }
       )
@@ -429,13 +485,117 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
       localStorage.setItem(`${LOCAL_STORAGE_KEY_PREFIX}categories`, JSON.stringify(categories));
       localStorage.setItem(`${LOCAL_STORAGE_KEY_PREFIX}transactions`, JSON.stringify(transactions));
       localStorage.setItem(`${LOCAL_STORAGE_KEY_PREFIX}budgets`, JSON.stringify(budgets));
+      localStorage.setItem(`${LOCAL_STORAGE_KEY_PREFIX}budget_alert_logs`, JSON.stringify(budgetAlertLogs));
       localStorage.setItem(`${LOCAL_STORAGE_KEY_PREFIX}trips`, JSON.stringify(trips));
       localStorage.setItem(`${LOCAL_STORAGE_KEY_PREFIX}loans`, JSON.stringify(loans));
       localStorage.setItem(`${LOCAL_STORAGE_KEY_PREFIX}loan_payments`, JSON.stringify(loanPayments));
     } catch (e) {
       console.error('Failed to sync to localStorage', e);
     }
-  }, [categories, transactions, budgets, trips, loans, loanPayments]);
+  }, [categories, transactions, budgets, budgetAlertLogs, trips, loans, loanPayments]);
+
+  // 4b. Non-destructive one-time legacy budget migration (assign current IST month + next 11 months)
+  useEffect(() => {
+    if (isLoading || budgets.length === 0) return;
+    const targetUserId = user?.id || (userProfile?.email && userProfile.email !== '' ? userProfile.email : 'user@spendwise.app');
+    const migKey = `spendwise_budgets_12m_migrated_${targetUserId}`;
+    try {
+      if (localStorage.getItem(migKey) === 'true') return;
+    } catch (_) {}
+
+    const additions = planLegacyBudgets12Months(budgets, getCurrentIstYearMonth(), targetUserId);
+    const needsNorm = budgets.some((b) => !b.month_start || b.repeat_monthly === undefined);
+
+    if (needsNorm || additions.length > 0) {
+      const normalizedExisting = budgets.map((b) => ({
+        ...b,
+        month_start: resolveBudgetMonthStart(b),
+        repeat_monthly: b.repeat_monthly !== false,
+      }));
+      const merged = deduplicateById([...normalizedExisting, ...additions]);
+      setBudgets(merged);
+
+      if (isSupabaseLive && targetUserId !== 'demo-user') {
+        void Promise.all(
+          additions.map((b) =>
+            supabase
+              .from('budgets')
+              .upsert(
+                {
+                  id: b.id,
+                  user_id: targetUserId,
+                  category_id: b.category_id,
+                  month: b.month,
+                  year: b.year,
+                  month_start: b.month_start,
+                  repeat_monthly: b.repeat_monthly !== false,
+                  amount: b.amount,
+                },
+                { onConflict: 'user_id,category_id,month_start' }
+              )
+          )
+        ).catch((err) => console.warn('Budget 12m migration sync warning', err));
+      }
+    }
+
+    try {
+      localStorage.setItem(migKey, 'true');
+    } catch (_) {}
+  }, [isLoading, budgets, user?.id, userProfile?.email, isSupabaseLive, supabase]);
+
+  // 4c. Record once-per-month per-category threshold alerts (80% & 100%)
+  useEffect(() => {
+    if (isLoading || budgets.length === 0) return;
+    const { year, month } = getCurrentIstYearMonth();
+    const targetUserId = user?.id || (userProfile?.email && userProfile.email !== '' ? userProfile.email : 'user@spendwise.app');
+    const pending = evaluateNewBudgetAlerts(budgets, transactions, budgetAlertLogs, year, month);
+    if (pending.length === 0) return;
+
+    const nowIso = new Date().toISOString();
+    const existingKeys = new Set(
+      budgetAlertLogs.filter((l) => l.month_start === pending[0]?.monthStart).map((l) => `${l.category_id}|${l.threshold}`)
+    );
+    const newLogs: BudgetAlertLog[] = [];
+    for (const alert of pending) {
+      if (alert.threshold === 100 && !existingKeys.has(`${alert.categoryId}|80`)) {
+        newLogs.push({
+          id:
+            typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+              ? crypto.randomUUID()
+              : `bal-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+          user_id: targetUserId,
+          category_id: alert.categoryId,
+          month_start: alert.monthStart,
+          threshold: 80,
+          triggered_at: nowIso,
+        });
+      }
+      newLogs.push({
+        id:
+          typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+            ? crypto.randomUUID()
+            : `bal-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        user_id: targetUserId,
+        category_id: alert.categoryId,
+        month_start: alert.monthStart,
+        threshold: alert.threshold,
+        triggered_at: nowIso,
+      });
+    }
+
+    if (newLogs.length > 0) {
+      setBudgetAlertLogs((prev) => deduplicateById([...prev, ...newLogs]));
+      if (isSupabaseLive && targetUserId !== 'demo-user') {
+        void Promise.all(
+          newLogs.map((log) =>
+            supabase
+              .from('budget_alert_logs')
+              .upsert(log, { onConflict: 'user_id,category_id,month_start,threshold' })
+          )
+        ).catch((err) => console.warn('Budget alert log sync warning', err));
+      }
+    }
+  }, [isLoading, budgets, transactions, budgetAlertLogs, user?.id, userProfile?.email, isSupabaseLive, supabase]);
 
   const setCurrencyCode = (code: CurrencyCode) => {
     setCurrencyCodeState(code);
@@ -736,76 +896,117 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
   };
 
   // 7. Budget Actions
-  const setCategoryBudget = async (categoryId: string, month: number, year: number, amount: number) => {
+  const setCategoryBudget = async (
+    categoryId: string,
+    month: number,
+    year: number,
+    amount: number,
+    options?: { repeatMonthly?: boolean; scope?: BudgetEditScope; existingId?: string | null }
+  ) => {
     if (!categoryId || month < 1 || month > 12 || year < 2000 || year > 2100 || !Number.isFinite(amount) || amount < 0) {
       return;
     }
 
+    const repeatMonthly = options?.repeatMonthly ?? true;
+    const scope: BudgetEditScope = options?.scope ?? 'single_month';
     const targetUserId = user?.id || (userProfile?.email && userProfile.email !== '' ? userProfile.email : 'user@spendwise.app');
     const resolvedCategoryId = (await resolveValidCategoryId(categoryId, targetUserId)) || categoryId;
 
-    const existing = budgets.find(
-      (b) => b.category_id === resolvedCategoryId && b.month === month && b.year === year
-    );
-    const budgetId =
-      existing?.id && !existing.id.startsWith('budget-')
-        ? existing.id
-        : typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
-        ? crypto.randomUUID()
-        : `budget-${Date.now()}-${Math.random().toString(36).substring(2, 8)}`;
-
-    const optimisticBudget: Budget = {
-      id: budgetId,
-      user_id: existing?.user_id || targetUserId,
-      category_id: resolvedCategoryId,
-      month,
-      year,
-      amount,
-      created_at: existing?.created_at || new Date().toISOString(),
-      updated_at: new Date().toISOString(),
-    };
+    const updates = applyBudgetEditScope({
+      allBudgets: budgets,
+      categoryId: resolvedCategoryId,
+      targetYear: year,
+      targetMonth: month,
+      newAmount: amount,
+      repeatMonthly,
+      scope,
+      userId: targetUserId,
+      existingId: options?.existingId,
+    });
 
     setBudgets((prev) => {
-      const filtered = prev.filter(
-        (b) => !(b.category_id === resolvedCategoryId && b.month === month && b.year === year)
-      );
-      return deduplicateById([...filtered, optimisticBudget]);
+      const updatedMap = new Map(updates.map((u) => [`${u.category_id}|${resolveBudgetMonthStart(u)}`, u]));
+      const kept = prev.filter((b) => !updatedMap.has(`${b.category_id}|${resolveBudgetMonthStart(b)}`));
+      return deduplicateById([...kept, ...updates]);
     });
 
     if (isSupabaseLive && targetUserId !== 'demo-user') {
       try {
-        const { data, error } = await supabase
-          .from('budgets')
-          .upsert(
-            {
-              id: budgetId,
-              user_id: targetUserId,
-              category_id: resolvedCategoryId,
-              month,
-              year,
-              amount,
-            },
-            { onConflict: 'user_id,category_id,month,year' }
-          )
-          .select()
-          .single();
-        if (error) throw error;
-        if (data) {
-          const saved = data as Budget;
-          setBudgets((prev) => {
-            const filtered = prev.filter(
-              (b) =>
-                b.id !== budgetId &&
-                !(b.category_id === saved.category_id && b.month === saved.month && b.year === saved.year)
-            );
-            return deduplicateById([...filtered, saved]);
-          });
+        for (const item of updates) {
+          const { data, error } = await supabase
+            .from('budgets')
+            .upsert(
+              {
+                id: item.id,
+                user_id: targetUserId,
+                category_id: item.category_id,
+                month: item.month,
+                year: item.year,
+                month_start: item.month_start || formatMonthStart(item.year, item.month),
+                repeat_monthly: item.repeat_monthly !== false,
+                amount: item.amount,
+              },
+              { onConflict: 'user_id,category_id,month_start' }
+            )
+            .select()
+            .single();
+          if (error) throw error;
+          if (data) {
+            const saved = data as Budget;
+            const savedStart = resolveBudgetMonthStart(saved);
+            setBudgets((prev) => {
+              const filtered = prev.filter(
+                (b) =>
+                  b.id !== item.id &&
+                  !(b.category_id === saved.category_id && resolveBudgetMonthStart(b) === savedStart)
+              );
+              return deduplicateById([...filtered, { ...saved, month_start: savedStart, repeat_monthly: saved.repeat_monthly !== false }]);
+            });
+          }
         }
       } catch (err) {
         console.error('Error upserting budget in Supabase', err);
       }
     }
   };
+
+  const ensureMonthBudgetsInitialized = useCallback(
+    async (year: number, month: number) => {
+      if (month < 1 || month > 12 || year < 2000 || year > 2100) return;
+      const targetUserId = user?.id || (userProfile?.email && userProfile.email !== '' ? userProfile.email : 'user@spendwise.app');
+      const copies = planRecurringMonthBudgets(budgets, year, month, targetUserId);
+      if (copies.length === 0) return;
+
+      setBudgets((prev) => {
+        const targetStart = formatMonthStart(year, month);
+        if (prev.some((b) => resolveBudgetMonthStart(b) === targetStart)) return prev;
+        return deduplicateById([...prev, ...copies]);
+      });
+
+      if (isSupabaseLive && targetUserId !== 'demo-user') {
+        try {
+          for (const copy of copies) {
+            await supabase.from('budgets').upsert(
+              {
+                id: copy.id,
+                user_id: targetUserId,
+                category_id: copy.category_id,
+                month: copy.month,
+                year: copy.year,
+                month_start: copy.month_start,
+                repeat_monthly: true,
+                amount: copy.amount,
+              },
+              { onConflict: 'user_id,category_id,month_start' }
+            );
+          }
+        } catch (err) {
+          console.warn('Error syncing recurring monthly budgets', err);
+        }
+      }
+    },
+    [budgets, user?.id, userProfile?.email, isSupabaseLive, supabase]
+  );
 
   const deleteBudget = async (id: string) => {
     setBudgets((prev) => prev.filter((b) => b.id !== id));
@@ -1490,6 +1691,7 @@ ${transactionRows}
         transactions: enrichedTransactions,
         categories,
         budgets,
+        budgetAlertLogs,
         trips,
         currency,
         setCurrencyCode,
@@ -1511,6 +1713,7 @@ ${transactionRows}
         updateCategory,
         deleteCategory,
         setCategoryBudget,
+        ensureMonthBudgetsInitialized,
         deleteBudget,
         addTrip,
         updateTrip,

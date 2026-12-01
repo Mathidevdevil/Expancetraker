@@ -1,9 +1,14 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { useFinance } from '@/context/finance-context';
 import { formatCurrency } from '@/lib/utils';
-import { computeBudgetSpendingByCategory } from '@/lib/finance-math';
+import {
+  computeMonthlyBudgets,
+  getCurrentIstYearMonth,
+  shiftYearMonth,
+} from '@/lib/finance-math';
+import type { BudgetEditScope } from '@/types/database';
 import { CategoryIcon } from '@/components/category-icon';
 import { Modal } from '@/components/ui/modal';
 import {
@@ -16,72 +21,79 @@ import {
   ChevronRight,
   Trash2,
   Edit2,
+  Repeat,
 } from 'lucide-react';
 
 export default function BudgetsPage() {
-  const { budgets, categories, transactions, currency, setCategoryBudget, deleteBudget } = useFinance();
+  const {
+    budgets,
+    categories,
+    transactions,
+    currency,
+    setCategoryBudget,
+    ensureMonthBudgetsInitialized,
+    deleteBudget,
+  } = useFinance();
 
-  const [currentDate, setCurrentDate] = useState(new Date());
-  const selectedMonth = currentDate.getMonth() + 1;
-  const selectedYear = currentDate.getFullYear();
+  const initialIst = useMemo(() => getCurrentIstYearMonth(), []);
+  const [selectedPeriod, setSelectedPeriod] = useState<{ year: number; month: number }>(initialIst);
+  const selectedMonth = selectedPeriod.month;
+  const selectedYear = selectedPeriod.year;
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingBudgetId, setEditingBudgetId] = useState<string | null>(null);
   const [selectedCatId, setSelectedCatId] = useState('');
   const [budgetAmount, setBudgetAmount] = useState('');
+  const [repeatMonthly, setRepeatMonthly] = useState(true);
+  const [editScope, setEditScope] = useState<BudgetEditScope>('single_month');
   const [isSaving, setIsSaving] = useState(false);
 
-  // Calculate spending per category for selected month/year
+  // Auto-copy repeating monthly limits (with 0 spent) when opening a month with no budgets yet
+  useEffect(() => {
+    void ensureMonthBudgetsInitialized(selectedYear, selectedMonth);
+  }, [selectedYear, selectedMonth, ensureMonthBudgetsInitialized]);
+
+  // Calculate spending & remaining per category for selected IST calendar month/year
   const budgetStats = useMemo(() => {
-    const monthBudgets = budgets.filter((b) => b.month === selectedMonth && b.year === selectedYear);
+    const agg = computeMonthlyBudgets(budgets, transactions, selectedYear, selectedMonth);
 
-    const expenseMap = computeBudgetSpendingByCategory(transactions, selectedYear, selectedMonth);
-
-    const items = monthBudgets.map((b) => {
-      const cat = categories.find((c) => c.id === b.category_id);
-      const spent = expenseMap.get(b.category_id) || 0;
-      const percent = b.amount > 0 ? (spent / b.amount) * 100 : 0;
-      const remaining = b.amount - spent;
-
-      let status: 'normal' | 'warning' | 'exceeded' = 'normal';
-      if (percent >= 100) status = 'exceeded';
-      else if (percent >= 80) status = 'warning';
-
+    const items = agg.items.map((row) => {
+      const cat = categories.find((c) => c.id === row.budget.category_id);
       return {
-        id: b.id,
+        id: row.budget.id,
         category: cat,
-        budget: b.amount,
-        spent,
-        remaining,
-        percent,
-        status,
+        budget: row.limit,
+        spent: row.spent,
+        remaining: row.remaining,
+        overAmount: row.overAmount,
+        isOverBudget: row.isOverBudget,
+        repeatMonthly: row.budget.repeat_monthly !== false,
+        percent: row.percent,
+        status: row.status,
       };
     });
 
-    const totalBudget = items.reduce((sum, item) => sum + item.budget, 0);
-    const totalSpent = items.reduce((sum, item) => sum + item.spent, 0);
-
     return {
       items,
-      totalBudget,
-      totalSpent,
-      overallPercent: totalBudget > 0 ? (totalSpent / totalBudget) * 100 : 0,
+      totalBudget: agg.totalLimit,
+      totalSpent: agg.totalSpent,
+      totalRemaining: agg.totalRemaining,
+      totalOverAmount: agg.totalOverAmount,
+      overallPercent: agg.overallPercent,
     };
   }, [budgets, categories, transactions, selectedMonth, selectedYear]);
 
   const availableCategories = useMemo(() => {
-    const budgetedCatIds = new Set(
-      budgets.filter((b) => b.month === selectedMonth && b.year === selectedYear).map((b) => b.category_id)
-    );
+    const budgetedCatIds = new Set(budgetStats.items.map((item) => item.category?.id).filter(Boolean));
     return categories.filter((c) => c.type === 'expense' && !budgetedCatIds.has(c.id));
-  }, [categories, budgets, selectedMonth, selectedYear]);
+  }, [categories, budgetStats.items]);
 
   const handlePrevMonth = () => {
-    setCurrentDate(new Date(selectedYear, selectedMonth - 2, 1));
+    setSelectedPeriod((prev) => shiftYearMonth(prev.year, prev.month, -1));
   };
 
   const handleNextMonth = () => {
-    setCurrentDate(new Date(selectedYear, selectedMonth, 1));
+    setSelectedPeriod((prev) => shiftYearMonth(prev.year, prev.month, 1));
   };
 
   const handleSaveBudget = async (e: React.FormEvent) => {
@@ -92,11 +104,17 @@ export default function BudgetsPage() {
 
     setIsSaving(true);
     try {
-      await setCategoryBudget(selectedCatId, selectedMonth, selectedYear, amount);
+      await setCategoryBudget(selectedCatId, selectedMonth, selectedYear, amount, {
+        repeatMonthly,
+        scope: editingBudgetId ? editScope : 'single_month',
+        existingId: editingBudgetId,
+      });
       setIsModalOpen(false);
       setEditingBudgetId(null);
       setSelectedCatId('');
       setBudgetAmount('');
+      setRepeatMonthly(true);
+      setEditScope('single_month');
     } finally {
       setIsSaving(false);
     }
@@ -106,6 +124,8 @@ export default function BudgetsPage() {
     setEditingBudgetId(null);
     setSelectedCatId(availableCategories[0]?.id || '');
     setBudgetAmount('');
+    setRepeatMonthly(true);
+    setEditScope('single_month');
     setIsModalOpen(true);
   };
 
@@ -114,19 +134,25 @@ export default function BudgetsPage() {
     setEditingBudgetId(item.id);
     setSelectedCatId(item.category.id);
     setBudgetAmount(String(item.budget));
+    setRepeatMonthly(item.repeatMonthly);
+    setEditScope('single_month');
     setIsModalOpen(true);
   };
 
-  const monthName = currentDate.toLocaleString('default', { month: 'long', year: 'numeric' });
+  const monthName = new Date(selectedYear, selectedMonth - 1, 1).toLocaleString('default', {
+    month: 'long',
+    year: 'numeric',
+  });
+  const isTotalOver = budgetStats.totalOverAmount > 0;
   const overallColor =
-    budgetStats.overallPercent >= 100
+    isTotalOver || budgetStats.overallPercent >= 100
       ? 'text-rose-500'
       : budgetStats.overallPercent >= 80
       ? 'text-amber-500'
       : 'text-emerald-500';
 
   const overallBg =
-    budgetStats.overallPercent >= 100
+    isTotalOver || budgetStats.overallPercent >= 100
       ? 'bg-rose-500'
       : budgetStats.overallPercent >= 80
       ? 'bg-amber-500'
@@ -149,6 +175,8 @@ export default function BudgetsPage() {
         <div className="flex items-center gap-3">
           <div className="flex items-center bg-secondary/80 border border-border rounded-2xl p-1">
             <button
+              type="button"
+              aria-label="Previous month"
               onClick={handlePrevMonth}
               className="p-1.5 rounded-xl hover:bg-card text-muted-foreground hover:text-foreground transition-colors"
             >
@@ -158,6 +186,8 @@ export default function BudgetsPage() {
               {monthName}
             </span>
             <button
+              type="button"
+              aria-label="Next month"
               onClick={handleNextMonth}
               className="p-1.5 rounded-xl hover:bg-card text-muted-foreground hover:text-foreground transition-colors"
             >
@@ -179,18 +209,25 @@ export default function BudgetsPage() {
       <div className="p-7 rounded-3xl fintech-card space-y-4">
         <div className="flex items-center justify-between">
           <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-            Monthly Target Health
+            Total Monthly Budget ({monthName})
           </span>
           <span className={`text-xs font-bold ${overallColor}`}>
             {budgetStats.overallPercent.toFixed(0)}% Used
           </span>
         </div>
 
-        <div className="text-3xl sm:text-4xl font-extrabold text-foreground tabular-nums">
-          {formatCurrency(budgetStats.totalSpent, currency.symbol, false)}{' '}
-          <span className="text-lg text-muted-foreground font-semibold">
-            / {formatCurrency(budgetStats.totalBudget, currency.symbol, false)}
-          </span>
+        <div className="flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-2">
+          <div className="text-3xl sm:text-4xl font-extrabold text-foreground tabular-nums">
+            {formatCurrency(budgetStats.totalSpent, currency.symbol, false)}{' '}
+            <span className="text-lg text-muted-foreground font-semibold">
+              / {formatCurrency(budgetStats.totalBudget, currency.symbol, false)}
+            </span>
+          </div>
+          <div className={`text-sm font-bold tabular-nums ${isTotalOver ? 'text-rose-500' : 'text-emerald-500'}`}>
+            {isTotalOver
+              ? `${formatCurrency(budgetStats.totalOverAmount, currency.symbol, false)} over`
+              : `${formatCurrency(Math.max(budgetStats.totalRemaining, 0), currency.symbol, false)} remaining`}
+          </div>
         </div>
 
         {/* Slim Progress Bar */}
@@ -210,10 +247,10 @@ export default function BudgetsPage() {
           </div>
         ) : (
           budgetStats.items.map((item) => {
-            const isExceeded = item.status === 'exceeded';
-            const isWarning = item.status === 'warning';
-            const barBg = isExceeded ? 'bg-rose-500' : isWarning ? 'bg-amber-500' : 'bg-emerald-500';
-            const statusTextColor = isExceeded ? 'text-rose-500' : isWarning ? 'text-amber-500' : 'text-emerald-500';
+            const isOver = item.isOverBudget || item.status === 'exceeded';
+            const isWarning = !isOver && item.status === 'warning';
+            const barBg = isOver ? 'bg-rose-500' : isWarning ? 'bg-amber-500' : 'bg-emerald-500';
+            const statusTextColor = isOver ? 'text-rose-500' : isWarning ? 'text-amber-500' : 'text-emerald-500';
 
             return (
               <div key={item.id} className="p-6 rounded-3xl fintech-card space-y-4">
@@ -228,16 +265,21 @@ export default function BudgetsPage() {
                       <h3 className="text-base font-bold text-foreground">
                         {item.category?.name}
                       </h3>
-                      <p className="text-xs text-muted-foreground">
-                        Limit: {formatCurrency(item.budget, currency.symbol, false)}
+                      <p className="text-xs text-muted-foreground flex items-center gap-1.5">
+                        <span>Limit: {formatCurrency(item.budget, currency.symbol, false)}</span>
+                        <span>·</span>
+                        <span className="inline-flex items-center gap-1">
+                          <Repeat className="w-3 h-3" />
+                          {item.repeatMonthly ? 'Repeats' : 'One month'}
+                        </span>
                       </p>
                     </div>
                   </div>
 
                   <div className="flex items-center gap-2">
-                    {isExceeded && (
+                    {isOver && (
                       <span className="px-2 py-0.5 rounded-lg text-[10px] font-bold bg-rose-500/10 text-rose-500 border border-rose-500/20">
-                        Exceeded
+                        Over Budget
                       </span>
                     )}
                     {isWarning && (
@@ -246,6 +288,8 @@ export default function BudgetsPage() {
                       </span>
                     )}
                     <button
+                      type="button"
+                      aria-label="Edit budget"
                       onClick={() => openEditModal(item)}
                       className="p-1.5 rounded-lg text-muted-foreground hover:bg-primary/10 hover:text-primary transition-colors"
                       title="Edit Budget"
@@ -253,6 +297,8 @@ export default function BudgetsPage() {
                       <Edit2 className="w-4 h-4" />
                     </button>
                     <button
+                      type="button"
+                      aria-label="Delete budget"
                       onClick={() => deleteBudget(item.id)}
                       className="p-1.5 rounded-lg text-muted-foreground hover:bg-rose-500/10 hover:text-rose-500 transition-colors"
                       title="Delete Budget"
@@ -270,9 +316,14 @@ export default function BudgetsPage() {
                   />
                 </div>
 
-                <div className="flex items-center justify-between text-xs">
+                <div className="flex items-center justify-between text-xs gap-2">
                   <span className="text-muted-foreground">
                     Spent: <span className="font-semibold text-foreground">{formatCurrency(item.spent, currency.symbol, false)}</span>
+                  </span>
+                  <span className={`font-semibold tabular-nums ${item.isOverBudget ? 'text-rose-500' : 'text-foreground'}`}>
+                    {item.isOverBudget
+                      ? `${formatCurrency(item.overAmount, currency.symbol, false)} over`
+                      : `${formatCurrency(Math.max(item.remaining, 0), currency.symbol, false)} left`}
                   </span>
                   <span className={`font-bold ${statusTextColor}`}>
                     {item.percent.toFixed(0)}%
@@ -319,7 +370,7 @@ export default function BudgetsPage() {
 
           <div className="space-y-1.5">
             <label className="block text-xs font-bold text-muted-foreground uppercase tracking-wider">
-              Monthly Limit ({currency.symbol})
+              Monthly Limit ({currency.symbol}) — {monthName}
             </label>
             <input
               type="number"
@@ -331,6 +382,49 @@ export default function BudgetsPage() {
               className="w-full px-3.5 py-2.5 text-sm bg-secondary/60 border border-border rounded-xl focus:ring-1 focus:ring-primary focus:outline-none text-foreground"
             />
           </div>
+
+          <label className="flex items-center justify-between p-3 rounded-xl bg-secondary/40 border border-border/60 cursor-pointer">
+            <div>
+              <span className="text-xs font-bold text-foreground block">Repeat every month</span>
+              <span className="text-[11px] text-muted-foreground">
+                Copy this limit when opening future months
+              </span>
+            </div>
+            <input
+              type="checkbox"
+              checked={repeatMonthly}
+              onChange={(e) => setRepeatMonthly(e.target.checked)}
+              className="w-4 h-4 accent-primary"
+            />
+          </label>
+
+          {editingBudgetId && (
+            <div className="space-y-2 p-3 rounded-xl bg-secondary/30 border border-border/60">
+              <span className="block text-xs font-bold text-muted-foreground uppercase tracking-wider">
+                Apply to
+              </span>
+              <label className="flex items-center gap-2 text-xs text-foreground cursor-pointer">
+                <input
+                  type="radio"
+                  name="budgetEditScope"
+                  checked={editScope === 'single_month'}
+                  onChange={() => setEditScope('single_month')}
+                  className="accent-primary"
+                />
+                <span>This month only ({monthName})</span>
+              </label>
+              <label className="flex items-center gap-2 text-xs text-foreground cursor-pointer">
+                <input
+                  type="radio"
+                  name="budgetEditScope"
+                  checked={editScope === 'future_months'}
+                  onChange={() => setEditScope('future_months')}
+                  className="accent-primary"
+                />
+                <span>This month and all future months</span>
+              </label>
+            </div>
+          )}
 
           <div className="flex items-center gap-3 pt-3">
             <button

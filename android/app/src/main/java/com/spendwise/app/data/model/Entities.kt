@@ -1,6 +1,7 @@
 package com.spendwise.app.data.model
 
 import androidx.room.Entity
+import androidx.room.Index
 import androidx.room.PrimaryKey
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -59,15 +60,47 @@ data class TransactionEntity(
 )
 
 @Serializable
-@Entity(tableName = "budgets")
+@Entity(
+    tableName = "budgets",
+    indices = [
+        Index(
+            name = "index_budgets_user_cat_month_start",
+            value = ["userId", "categoryId", "monthStart"],
+            unique = true
+        )
+    ]
+)
 data class BudgetEntity(
     @PrimaryKey val id: String = UUID.randomUUID().toString(),
     @SerialName("user_id") val userId: String,
     @SerialName("category_id") val categoryId: String,
     val month: Int, // 1-12
     val year: Int,
+    @SerialName("month_start") val monthStart: String = "", // YYYY-MM-01
+    @SerialName("repeat_monthly") val repeatMonthly: Boolean = true,
     val amount: Double = 0.0,
     @SerialName("created_at") val createdAt: String = "",
+    @Transient val syncStatus: SyncStatus = SyncStatus.SYNCED
+)
+
+@Serializable
+@Entity(
+    tableName = "budget_alert_logs",
+    indices = [
+        Index(
+            name = "index_budget_alert_logs_unique",
+            value = ["userId", "categoryId", "monthStart", "threshold"],
+            unique = true
+        )
+    ]
+)
+data class BudgetAlertLogEntity(
+    @PrimaryKey val id: String = UUID.randomUUID().toString(),
+    @SerialName("user_id") val userId: String,
+    @SerialName("category_id") val categoryId: String,
+    @SerialName("month_start") val monthStart: String, // YYYY-MM-01
+    val threshold: Int, // 80 or 100
+    @SerialName("triggered_at") val triggeredAt: String = "",
     @Transient val syncStatus: SyncStatus = SyncStatus.SYNCED
 )
 

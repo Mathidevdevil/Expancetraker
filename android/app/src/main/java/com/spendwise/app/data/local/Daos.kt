@@ -87,14 +87,23 @@ interface TransactionDao {
 
 @Dao
 interface BudgetDao {
-    @Query("SELECT * FROM budgets WHERE syncStatus != 'PENDING_DELETE' AND month = :month AND year = :year")
-    fun getBudgetsForMonth(month: Int, year: Int): Flow<List<BudgetEntity>>
+    @Query("SELECT * FROM budgets WHERE syncStatus != 'PENDING_DELETE' AND (monthStart = :monthStart OR (monthStart = '' AND month = :month AND year = :year))")
+    fun getBudgetsForMonth(month: Int, year: Int, monthStart: String = "%04d-%02d-01".format(java.util.Locale.US, year, month)): Flow<List<BudgetEntity>>
+
+    @Query("SELECT * FROM budgets WHERE syncStatus != 'PENDING_DELETE' AND (monthStart = :monthStart OR (monthStart = '' AND month = :month AND year = :year))")
+    suspend fun getBudgetsForMonthOnce(month: Int, year: Int, monthStart: String = "%04d-%02d-01".format(java.util.Locale.US, year, month)): List<BudgetEntity>
 
     @Query("SELECT * FROM budgets WHERE syncStatus != 'PENDING_DELETE'")
     fun getAllBudgets(): Flow<List<BudgetEntity>>
 
-    @Query("SELECT * FROM budgets WHERE categoryId = :categoryId AND month = :month AND year = :year AND syncStatus != 'PENDING_DELETE' LIMIT 1")
-    suspend fun getBudgetForCategoryAndPeriod(categoryId: String, month: Int, year: Int): BudgetEntity?
+    @Query("SELECT * FROM budgets WHERE syncStatus != 'PENDING_DELETE'")
+    suspend fun getAllBudgetsOnce(): List<BudgetEntity>
+
+    @Query("SELECT * FROM budgets WHERE categoryId = :categoryId AND (monthStart = :monthStart OR (monthStart = '' AND month = :month AND year = :year)) AND syncStatus != 'PENDING_DELETE' LIMIT 1")
+    suspend fun getBudgetForCategoryAndPeriod(categoryId: String, month: Int, year: Int, monthStart: String = "%04d-%02d-01".format(java.util.Locale.US, year, month)): BudgetEntity?
+
+    @Query("SELECT * FROM budgets WHERE categoryId = :categoryId AND monthStart > :afterMonthStart AND syncStatus != 'PENDING_DELETE'")
+    suspend fun getFutureBudgetsForCategory(categoryId: String, afterMonthStart: String): List<BudgetEntity>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertOrUpdate(budget: BudgetEntity)
@@ -251,4 +260,28 @@ interface LoanPaymentDao {
 
     @Query("UPDATE loan_payments SET syncStatus = :status WHERE id = :id")
     suspend fun updateSyncStatus(id: String, status: SyncStatus)
+}
+
+@Dao
+interface BudgetAlertLogDao {
+    @Query("SELECT * FROM budget_alert_logs WHERE monthStart = :monthStart")
+    fun getAlertLogsForMonth(monthStart: String): Flow<List<BudgetAlertLogEntity>>
+
+    @Query("SELECT * FROM budget_alert_logs WHERE monthStart = :monthStart")
+    suspend fun getAlertLogsForMonthOnce(monthStart: String): List<BudgetAlertLogEntity>
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertAll(logs: List<BudgetAlertLogEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insert(log: BudgetAlertLogEntity)
+
+    @Query("SELECT * FROM budget_alert_logs WHERE syncStatus IN ('PENDING_INSERT', 'PENDING_UPDATE')")
+    suspend fun getPendingSyncAlertLogs(): List<BudgetAlertLogEntity>
+
+    @Query("UPDATE budget_alert_logs SET syncStatus = :status WHERE id = :id")
+    suspend fun updateSyncStatus(id: String, status: SyncStatus)
+
+    @Query("DELETE FROM budget_alert_logs")
+    suspend fun clearAllAlertLogs()
 }
