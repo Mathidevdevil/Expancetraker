@@ -138,13 +138,13 @@ class BudgetsViewModel @Inject constructor(
     private val _selectedYearMonth = MutableStateFlow(FinanceCalculator.currentIstYearMonth())
 
     private val allBudgetsState = repository.allBudgets
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     private val allPlansState = repository.allMonthlyBudgetPlans
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     private val allCategoriesState = repository.allCategories
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     private val allTransactionsState = repository.transactionsWithDetails
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     init {
         viewModelScope.launch {
@@ -263,10 +263,10 @@ class BudgetsViewModel @Inject constructor(
     suspend fun preparePlannerContext(year: Int, month: Int): PlannerMonthContext {
         repository.ensureMonthBudgetsInitialized(year, month)
         val monthStart = FinanceCalculator.formatMonthStart(year, month)
-        val allBudgets = allBudgetsState.value
-        val allPlans = allPlansState.value
-        val categories = allCategoriesState.value
-        val txsWithDetails = allTransactionsState.value
+        val allBudgets = repository.allBudgets.first()
+        val allPlans = repository.allMonthlyBudgetPlans.first()
+        val categories = repository.allCategories.first()
+        val txsWithDetails = repository.transactionsWithDetails.first()
 
         val resolvedTxs: List<TransactionEntity> = txsWithDetails.map { item ->
             val resolvedCatId = item.category?.id ?: item.transaction.categoryId
@@ -280,6 +280,10 @@ class BudgetsViewModel @Inject constructor(
 
         val monthBudgets = allBudgets
             .filter { FinanceCalculator.resolveMonthStart(it) == monthStart }
+            .map { b ->
+                val canonical = repository.resolveCanonicalCategoryId(b.categoryId) ?: b.categoryId
+                if (canonical != b.categoryId) b.copy(categoryId = canonical) else b
+            }
             .distinctBy { it.categoryId }
         val monthBudgetByCat = monthBudgets.associateBy { it.categoryId }
         val plan = allPlans.firstOrNull { it.month == monthStart }
@@ -373,14 +377,17 @@ class BudgetsViewModel @Inject constructor(
         onComplete: () -> Unit
     ) {
         viewModelScope.launch {
-            repository.saveMonthlyBudgetPlanAndAllocations(
-                targetYear = year,
-                targetMonth = month,
-                totalPaise = totalPaise,
-                rows = rows,
-                scope = scope
-            )
-            onComplete()
+            try {
+                repository.saveMonthlyBudgetPlanAndAllocations(
+                    targetYear = year,
+                    targetMonth = month,
+                    totalPaise = totalPaise,
+                    rows = rows,
+                    scope = scope
+                )
+            } finally {
+                onComplete()
+            }
         }
     }
 

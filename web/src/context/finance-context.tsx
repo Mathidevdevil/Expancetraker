@@ -1209,39 +1209,41 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
     });
 
     if (isSupabaseLive && targetUserId !== 'demo-user') {
-      try {
-        for (const p of plansToSave) {
-          await supabase.from('monthly_budget_plans').upsert(
-            {
-              id: p.id,
-              user_id: targetUserId,
-              month: p.month,
-              total_amount: p.total_amount,
-            },
-            { onConflict: 'user_id,month' }
-          );
+      void (async () => {
+        try {
+          await Promise.all([
+            ...plansToSave.map((p) =>
+              supabase.from('monthly_budget_plans').upsert(
+                {
+                  id: p.id,
+                  user_id: targetUserId,
+                  month: p.month,
+                  total_amount: p.total_amount,
+                },
+                { onConflict: 'user_id,month' }
+              )
+            ),
+            ...toUpsert.map((b) =>
+              supabase.from('budgets').upsert(
+                {
+                  id: b.id,
+                  user_id: targetUserId,
+                  category_id: b.category_id,
+                  month: b.month,
+                  year: b.year,
+                  month_start: b.month_start || formatMonthStart(b.year, b.month),
+                  repeat_monthly: b.repeat_monthly !== false,
+                  amount: b.amount,
+                },
+                { onConflict: 'user_id,category_id,month_start' }
+              )
+            ),
+            ...toDeleteIds.map((delId) => supabase.from('budgets').delete().eq('id', delId)),
+          ]);
+        } catch (err) {
+          console.error('Error saving monthly budget plan to Supabase', err);
         }
-        for (const b of toUpsert) {
-          await supabase.from('budgets').upsert(
-            {
-              id: b.id,
-              user_id: targetUserId,
-              category_id: b.category_id,
-              month: b.month,
-              year: b.year,
-              month_start: b.month_start || formatMonthStart(b.year, b.month),
-              repeat_monthly: b.repeat_monthly !== false,
-              amount: b.amount,
-            },
-            { onConflict: 'user_id,category_id,month_start' }
-          );
-        }
-        for (const delId of toDeleteIds) {
-          await supabase.from('budgets').delete().eq('id', delId);
-        }
-      } catch (err) {
-        console.error('Error saving monthly budget plan to Supabase', err);
-      }
+      })();
     }
   };
 

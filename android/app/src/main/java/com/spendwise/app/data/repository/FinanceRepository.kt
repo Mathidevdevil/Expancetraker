@@ -130,7 +130,7 @@ class FinanceRepository @Inject constructor(
         "loans & emi" to "cat-loans-emi"
     )
 
-    private suspend fun resolveCanonicalCategoryId(categoryId: String?): String? {
+    internal suspend fun resolveCanonicalCategoryId(categoryId: String?): String? {
         if (categoryId == null) return null
         if (categoryId.startsWith("cat-")) return categoryId
         val cat = categoryDao.getCategoryById(categoryId) ?: return categoryId
@@ -1359,8 +1359,10 @@ class FinanceRepository @Inject constructor(
             budgetDao.markForDeletion(delId)
         }
 
+        evaluateAndLogCurrentMonthBudgetAlerts()
+
         if (supabaseProvider.isConfigured && currentUserId != "demo-user") {
-            withContext(Dispatchers.IO) {
+            CoroutineScope(Dispatchers.IO).launch {
                 for (plan in plansToSave) {
                     runCatching {
                         val dto = MonthlyBudgetPlanRemoteDto(
@@ -1389,7 +1391,6 @@ class FinanceRepository @Inject constructor(
                 }
             }
         }
-        evaluateAndLogCurrentMonthBudgetAlerts()
     }
 
     suspend fun evaluateAndLogCurrentMonthBudgetAlerts() {

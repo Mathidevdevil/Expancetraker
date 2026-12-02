@@ -1,7 +1,7 @@
 {
-  "version_code": 19,
-  "version_name": "1.3.1",
-  "apk_url": "https://raw.githubusercontent.com/Mathidevdevil/Expancetraker/main/release/spendwise-v1.3.1.apk",
-  "changelog": "• Redesigned unified Add / Edit Budget planner: set one monthly budget total and divide it across categories\n• Sticky live summary card showing Total, Assigned, Left to assign / Over-total status, and segmented category share bar\n• Smart helpers: Copy last month, Use my average spending (3-month ₹100 rounded), Use my income, and Split evenly remaining amount\n• Updated Budgets Summary Card showing Spent so far (all expenses), Unassigned balance, and Spent outside budgeted categories\n• New monthly_budget_plans table with Room v4 migration and Supabase offline-first sync",
+  "version_code": 20,
+  "version_name": "1.3.2",
+  "apk_url": "https://raw.githubusercontent.com/Mathidevdevil/Expancetraker/main/release/spendwise-v1.3.2.apk",
+  "changelog": "• Fixed Edit Budget reliability: editing existing monthly budgets now immediately loads live Room plans, category allocations, and totals without stale state\n• Non-blocking offline-first Supabase sync when saving monthly budget plans and category allocations on Android and Web\n• Fixed Web Apply Scope confirmation modal interaction inside the unified budget planner form\n• Includes unified Add / Edit Monthly Budget Planner, live sticky summary card, smart helpers, and monthly_budget_plans persistence",
   "is_mandatory": false
 }

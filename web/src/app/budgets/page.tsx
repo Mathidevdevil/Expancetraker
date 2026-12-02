@@ -96,6 +96,7 @@ export default function BudgetsPage() {
   const [avgHintText, setAvgHintText] = useState<string | null>(null);
   const [isScopeModalOpen, setIsScopeModalOpen] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const [isPlannerDirty, setIsPlannerDirty] = useState(false);
   const [focusCategoryId, setFocusCategoryId] = useState<string | null>(null);
   const categoriesListRef = useRef<HTMLDivElement | null>(null);
 
@@ -251,6 +252,7 @@ export default function BudgetsPage() {
   const openPlanner = (targetFocusCatId: string | null = null) => {
     setPlannerPeriod({ year: selectedYear, month: selectedMonth });
     populatePlannerForPeriod(selectedYear, selectedMonth);
+    setIsPlannerDirty(false);
     setFocusCategoryId(targetFocusCatId);
     setIsPlannerOpen(true);
   };
@@ -259,8 +261,16 @@ export default function BudgetsPage() {
     const next = shiftYearMonth(plannerPeriod.year, plannerPeriod.month, delta);
     setPlannerPeriod(next);
     populatePlannerForPeriod(next.year, next.month);
+    setIsPlannerDirty(false);
     setFocusCategoryId(null);
   };
+
+  useEffect(() => {
+    if (!isPlannerOpen || isPlannerDirty) return;
+    populatePlannerForPeriod(plannerPeriod.year, plannerPeriod.month);
+    // Keep clean initial form in sync if async recurring/plan data finishes loading before user edits
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isPlannerOpen, isPlannerDirty, plannerPeriod.year, plannerPeriod.month, budgets, monthlyBudgetPlans]);
 
   useEffect(() => {
     if (!isPlannerOpen || !focusCategoryId) return;
@@ -350,6 +360,7 @@ export default function BudgetsPage() {
         : formatCurrency(fromPaise(Math.max(plannerSummary.leftToAssignPaise, 0)), currency.symbol, false);
 
     return (
+      <>
       <form onSubmit={handleSaveClick} className="space-y-5 max-w-4xl mx-auto pb-24" data-testid="budget-planner-screen">
         {/* Top Bar & Month Switcher */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -414,7 +425,10 @@ export default function BudgetsPage() {
               inputMode="decimal"
               placeholder="e.g. 31000"
               value={totalText}
-              onChange={(e) => setTotalText(sanitizeBudgetAmountInput(e.target.value))}
+              onChange={(e) => {
+                setIsPlannerDirty(true);
+                setTotalText(sanitizeBudgetAmountInput(e.target.value));
+              }}
               className="w-full pl-9 pr-4 py-3 text-lg font-extrabold bg-secondary/60 border border-border rounded-2xl focus:ring-2 focus:ring-accent focus:outline-none text-foreground tabular-nums"
             />
           </div>
@@ -434,7 +448,10 @@ export default function BudgetsPage() {
               <button
                 type="button"
                 data-testid="use-income-btn"
-                onClick={() => setTotalText(formatEditableNumber(plannerIncome))}
+                onClick={() => {
+                  setIsPlannerDirty(true);
+                  setTotalText(formatEditableNumber(plannerIncome));
+                }}
                 className="px-3 py-1.5 rounded-xl bg-primary/15 text-accent hover:bg-primary/25 text-xs font-bold transition-colors"
               >
                 Use my income
@@ -526,7 +543,10 @@ export default function BudgetsPage() {
                 <button
                   type="button"
                   data-testid="increase-total-btn"
-                  onClick={() => setTotalText(formatEditableFromPaise(plannerSummary.assignedPaise))}
+                  onClick={() => {
+                    setIsPlannerDirty(true);
+                    setTotalText(formatEditableFromPaise(plannerSummary.assignedPaise));
+                  }}
                   className="px-3 py-1.5 rounded-xl bg-card border border-border text-xs font-bold text-foreground hover:border-accent"
                 >
                   Increase total to {formatCurrency(fromPaise(plannerSummary.assignedPaise), currency.symbol, false)}
@@ -561,6 +581,7 @@ export default function BudgetsPage() {
                 }
                 setAmountByCat(nextAmts);
                 setRepeatByCat(nextRepeats);
+                setIsPlannerDirty(true);
                 setAvgHintText(copied.size === 0 ? 'No budgets found in previous month' : null);
               }}
               className="px-3.5 py-2 rounded-xl bg-secondary/80 border border-border hover:border-accent/50 text-xs font-semibold text-foreground inline-flex items-center gap-1.5 transition-colors"
@@ -585,6 +606,7 @@ export default function BudgetsPage() {
                   nextAmts[row.categoryId] = v ? formatEditableNumber(v) : '';
                 }
                 setAmountByCat(nextAmts);
+                setIsPlannerDirty(true);
                 setAvgHintText(
                   avg.totalAmount > 0
                     ? `3-month average total: ${formatCurrency(avg.totalAmount, currency.symbol, false)}`
@@ -610,6 +632,7 @@ export default function BudgetsPage() {
                   });
                   return next;
                 });
+                setIsPlannerDirty(true);
               }}
               className="px-3.5 py-2 rounded-xl bg-secondary/80 border border-border hover:border-accent/50 text-xs font-semibold text-accent inline-flex items-center gap-1.5 transition-colors disabled:opacity-45"
             >
@@ -668,12 +691,13 @@ export default function BudgetsPage() {
                         type="checkbox"
                         data-testid={`planner-cat-repeat-${row.categoryId}`}
                         checked={isRepeat}
-                        onChange={(e) =>
+                        onChange={(e) => {
+                          setIsPlannerDirty(true);
                           setRepeatByCat((prev) => ({
                             ...prev,
                             [row.categoryId]: e.target.checked,
-                          }))
-                        }
+                          }));
+                        }}
                         className="w-4 h-4 accent-primary"
                       />
                       <span>Repeat every month</span>
@@ -689,12 +713,13 @@ export default function BudgetsPage() {
                         data-testid={`planner-cat-input-${row.categoryId}`}
                         placeholder="0"
                         value={rawVal}
-                        onChange={(e) =>
+                        onChange={(e) => {
+                          setIsPlannerDirty(true);
                           setAmountByCat((prev) => ({
                             ...prev,
                             [row.categoryId]: sanitizeBudgetAmountInput(e.target.value),
-                          }))
-                        }
+                          }));
+                        }}
                         className={`w-full pl-7 pr-3 py-2 text-sm font-bold rounded-xl bg-secondary/60 border focus:outline-none text-right tabular-nums text-foreground ${
                           isOverRow ? 'border-expense ring-1 ring-expense' : 'border-border focus:ring-1 focus:ring-accent'
                         }`}
@@ -727,45 +752,46 @@ export default function BudgetsPage() {
             </button>
           </div>
         </div>
-
-        {/* Apply Scope Prompt when editing existing month */}
-        <Modal
-          isOpen={isScopeModalOpen}
-          onClose={() => setIsScopeModalOpen(false)}
-          title="Apply budget changes to"
-        >
-          <div className="space-y-4">
-            <p className="text-xs text-muted-foreground">
-              Choose whether to save this plan for {plannerMonthName} only or also update repeating limits in future months.
-            </p>
-            <div className="space-y-2.5">
-              <button
-                type="button"
-                data-testid="apply-single-month-btn"
-                onClick={() => void executeSavePlan('single_month')}
-                className="w-full py-3 px-4 rounded-xl bg-primary text-primary-foreground text-xs font-bold"
-              >
-                This month only ({plannerMonthName})
-              </button>
-              <button
-                type="button"
-                data-testid="apply-future-months-btn"
-                onClick={() => void executeSavePlan('future_months')}
-                className="w-full py-3 px-4 rounded-xl bg-secondary border border-border text-accent text-xs font-bold hover:border-accent"
-              >
-                This month and all future months
-              </button>
-              <button
-                type="button"
-                onClick={() => setIsScopeModalOpen(false)}
-                className="w-full py-2.5 px-4 rounded-xl text-muted-foreground text-xs font-semibold"
-              >
-                Cancel
-              </button>
-            </div>
-          </div>
-        </Modal>
       </form>
+
+      {/* Apply Scope Prompt when editing existing month */}
+      <Modal
+        isOpen={isScopeModalOpen}
+        onClose={() => setIsScopeModalOpen(false)}
+        title="Apply budget changes to"
+      >
+        <div className="space-y-4">
+          <p className="text-xs text-muted-foreground">
+            Choose whether to save this plan for {plannerMonthName} only or also update repeating limits in future months.
+          </p>
+          <div className="space-y-2.5">
+            <button
+              type="button"
+              data-testid="apply-single-month-btn"
+              onClick={() => void executeSavePlan('single_month')}
+              className="w-full py-3 px-4 rounded-xl bg-primary text-primary-foreground text-xs font-bold"
+            >
+              This month only ({plannerMonthName})
+            </button>
+            <button
+              type="button"
+              data-testid="apply-future-months-btn"
+              onClick={() => void executeSavePlan('future_months')}
+              className="w-full py-3 px-4 rounded-xl bg-secondary border border-border text-accent text-xs font-bold hover:border-accent"
+            >
+              This month and all future months
+            </button>
+            <button
+              type="button"
+              onClick={() => setIsScopeModalOpen(false)}
+              className="w-full py-2.5 px-4 rounded-xl text-muted-foreground text-xs font-semibold"
+            >
+              Cancel
+            </button>
+          </div>
+        </div>
+      </Modal>
+      </>
     );
   }
 

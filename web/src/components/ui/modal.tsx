@@ -41,6 +41,7 @@ export function Modal({ isOpen, onClose, title, children, maxWidth = 'max-w-md' 
         <div className="flex items-center justify-between pb-4 border-b border-border mb-5">
           <h2 className="text-xl font-bold tracking-tight text-foreground">{title}</h2>
           <button
+            type="button"
             onClick={onClose}
             className="rounded-xl p-2 text-muted-foreground hover:bg-secondary hover:text-foreground transition-colors"
           >
