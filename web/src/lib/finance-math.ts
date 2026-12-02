@@ -1,4 +1,4 @@
-import type { Budget, BudgetAlertLog, Category, Transaction } from '@/types/database';
+import type { Budget, BudgetAlertLog, Category, MonthlyBudgetPlan, Transaction } from '@/types/database';
 
 export interface YearMonthParts {
   year: number;
@@ -286,13 +286,113 @@ export interface MonthlyBudgetsAggregate {
   totalRemaining: number;
   totalOverAmount: number;
   overallPercent: number;
+  planTotal: number;
+  assignedTotal: number;
+  unassigned: number;
+  totalSpentAllExpenses: number;
+  spentOutsideBudgeted: number;
+  planRemaining: number;
+  planOverAmount: number;
+  planPercent: number;
+}
+
+export const MAX_MONTHLY_BUDGET_RUPEES = 10_000_000;
+export const MAX_MONTHLY_BUDGET_PAISE = 1_000_000_000;
+
+export type BudgetPlannerStatus = 'empty' | 'partly_assigned' | 'fully_assigned' | 'over_total';
+
+export interface BudgetPlannerRowDraft {
+  categoryId: string;
+  amountPaise: number;
+  repeatMonthly?: boolean;
+}
+
+export interface BudgetPlannerSummary {
+  totalPaise: number;
+  assignedPaise: number;
+  leftToAssignPaise: number;
+  overTotalPaise: number;
+  assignedCount: number;
+  status: BudgetPlannerStatus;
+  canSave: boolean;
+  isTotalValid: boolean;
+  hasCategoryOverLimit: boolean;
+}
+
+export function sanitizeBudgetAmountInput(raw: string): string {
+  const cleaned = String(raw || '').replace(/,/g, '').replace(/₹/g, '').replace(/-/g, '').trim();
+  let out = '';
+  let seenDot = false;
+  let decimalsAfterDot = 0;
+  for (const ch of cleaned) {
+    if (ch >= '0' && ch <= '9') {
+      if (seenDot) {
+        if (decimalsAfterDot < 2) {
+          out += ch;
+          decimalsAfterDot += 1;
+        }
+      } else {
+        out += ch;
+      }
+    } else if (ch === '.' && !seenDot) {
+      seenDot = true;
+      if (out.length === 0) out += '0';
+      out += '.';
+    }
+  }
+  return out;
+}
+
+export function parseBudgetAmountPaise(raw: string): number {
+  const sanitized = sanitizeBudgetAmountInput(raw);
+  if (!sanitized) return 0;
+  const num = Number(sanitized);
+  if (!Number.isFinite(num) || num <= 0) return 0;
+  return toPaise(num);
+}
+
+export function computeMonthIncomeTotal(
+  transactions: Transaction[],
+  targetYear: number,
+  targetMonth: number
+): number {
+  let paiseSum = 0;
+  for (const tx of deduplicateById(transactions)) {
+    if (normalizeTransactionType(tx.type) !== 'income') continue;
+    const paise = toPaise(Number(tx.amount));
+    if (paise <= 0) continue;
+    const parts = parseIsoDateParts(tx.date);
+    if (parts && parts.year === targetYear && parts.month === targetMonth) {
+      paiseSum += paise;
+    }
+  }
+  return fromPaise(paiseSum);
+}
+
+export function computeMonthAllExpensesPaise(
+  transactions: Transaction[],
+  targetYear: number,
+  targetMonth: number
+): number {
+  let paiseSum = 0;
+  for (const tx of deduplicateById(transactions)) {
+    if (normalizeTransactionType(tx.type) !== 'expense') continue;
+    const paise = toPaise(Number(tx.amount));
+    if (paise <= 0) continue;
+    const parts = parseIsoDateParts(tx.date);
+    if (parts && parts.year === targetYear && parts.month === targetMonth) {
+      paiseSum += paise;
+    }
+  }
+  return paiseSum;
 }
 
 export function computeMonthlyBudgets(
   budgets: Budget[],
   transactions: Transaction[],
   targetYear: number,
-  targetMonth: number
+  targetMonth: number,
+  explicitPlanTotal?: number | null
 ): MonthlyBudgetsAggregate {
   const monthStart = formatMonthStart(targetYear, targetMonth);
   const dedupedBudgets = new Map<string, Budget>();
@@ -303,6 +403,7 @@ export function computeMonthlyBudgets(
   }
 
   const spentMap = computeBudgetSpendingByCategory(transactions, targetYear, targetMonth);
+  const allExpensesPaise = computeMonthAllExpensesPaise(transactions, targetYear, targetMonth);
 
   let totalLimitPaise = 0;
   let totalSpentPaise = 0;
@@ -341,6 +442,14 @@ export function computeMonthlyBudgets(
   const totalOverPaise = totalSpentPaise > totalLimitPaise ? totalSpentPaise - totalLimitPaise : 0;
   const overallPercent = totalLimitPaise > 0 ? (totalSpentPaise / totalLimitPaise) * 100 : 0;
 
+  const explicitPlanPaise = explicitPlanTotal && explicitPlanTotal > 0 ? toPaise(explicitPlanTotal) : 0;
+  const planTotalPaise = explicitPlanPaise > 0 ? explicitPlanPaise : totalLimitPaise;
+  const unassignedPaise = planTotalPaise > totalLimitPaise ? planTotalPaise - totalLimitPaise : 0;
+  const spentOutsidePaise = allExpensesPaise > totalSpentPaise ? allExpensesPaise - totalSpentPaise : 0;
+  const planRemainingPaise = planTotalPaise - allExpensesPaise;
+  const planOverPaise = allExpensesPaise > planTotalPaise ? allExpensesPaise - planTotalPaise : 0;
+  const planPercent = planTotalPaise > 0 ? (allExpensesPaise / planTotalPaise) * 100 : 0;
+
   return {
     monthStart,
     items,
@@ -349,7 +458,187 @@ export function computeMonthlyBudgets(
     totalRemaining: fromPaise(totalRemainingPaise),
     totalOverAmount: fromPaise(totalOverPaise),
     overallPercent,
+    planTotal: fromPaise(planTotalPaise),
+    assignedTotal: fromPaise(totalLimitPaise),
+    unassigned: fromPaise(unassignedPaise),
+    totalSpentAllExpenses: fromPaise(allExpensesPaise),
+    spentOutsideBudgeted: fromPaise(spentOutsidePaise),
+    planRemaining: fromPaise(planRemainingPaise),
+    planOverAmount: fromPaise(planOverPaise),
+    planPercent,
   };
+}
+
+export function computeBudgetPlannerSummary(
+  totalPaise: number,
+  rows: BudgetPlannerRowDraft[]
+): BudgetPlannerSummary {
+  let assignedPaise = 0;
+  let assignedCount = 0;
+  let hasCategoryOverLimit = false;
+  for (const row of rows) {
+    if (row.amountPaise > 0) {
+      assignedPaise += row.amountPaise;
+      assignedCount += 1;
+      if (totalPaise > 0 && row.amountPaise > totalPaise) {
+        hasCategoryOverLimit = true;
+      }
+    }
+  }
+  const isTotalValid = totalPaise > 0 && totalPaise <= MAX_MONTHLY_BUDGET_PAISE;
+  const leftToAssignPaise = totalPaise - assignedPaise;
+  const overTotalPaise = leftToAssignPaise < 0 ? -leftToAssignPaise : 0;
+  const status: BudgetPlannerStatus =
+    !isTotalValid || assignedCount === 0
+      ? 'empty'
+      : leftToAssignPaise < 0
+      ? 'over_total'
+      : leftToAssignPaise === 0
+      ? 'fully_assigned'
+      : 'partly_assigned';
+
+  const canSave = isTotalValid && assignedCount > 0 && leftToAssignPaise >= 0;
+  return {
+    totalPaise,
+    assignedPaise,
+    leftToAssignPaise,
+    overTotalPaise,
+    assignedCount,
+    status,
+    canSave,
+    isTotalValid,
+    hasCategoryOverLimit,
+  };
+}
+
+export function copyLastMonthBudgetRows(
+  allBudgets: Budget[],
+  targetYear: number,
+  targetMonth: number
+): Map<string, { amount: number; repeatMonthly: boolean }> {
+  const prev = shiftYearMonth(targetYear, targetMonth, -1);
+  const prevStart = formatMonthStart(prev.year, prev.month);
+  const out = new Map<string, { amount: number; repeatMonthly: boolean }>();
+  for (const b of deduplicateById(allBudgets)) {
+    if (resolveBudgetMonthStart(b) === prevStart && Number(b.amount) > 0) {
+      out.set(b.category_id, {
+        amount: Number(b.amount),
+        repeatMonthly: b.repeat_monthly !== false,
+      });
+    }
+  }
+  return out;
+}
+
+export function computeThreeMonthAverageBudgets(
+  transactions: Transaction[],
+  categoryIds: string[],
+  targetYear: number,
+  targetMonth: number
+): { limitsByCategory: Map<string, number>; totalAmount: number } {
+  const priorKeys = new Set<string>();
+  for (let i = 1; i <= 3; i++) {
+    const p = shiftYearMonth(targetYear, targetMonth, -i);
+    priorKeys.add(`${p.year}-${String(p.month).padStart(2, '0')}`);
+  }
+
+  const catSet = new Set(categoryIds);
+  const sumPaiseByCat = new Map<string, number>();
+  for (const tx of deduplicateById(transactions)) {
+    if (normalizeTransactionType(tx.type) !== 'expense') continue;
+    const catId = tx.category?.id || tx.category_id;
+    if (!catId || !catSet.has(catId)) continue;
+    const paise = toPaise(Number(tx.amount));
+    if (paise <= 0) continue;
+    const parts = parseIsoDateParts(tx.date);
+    if (!parts) continue;
+    const key = `${parts.year}-${String(parts.month).padStart(2, '0')}`;
+    if (!priorKeys.has(key)) continue;
+    sumPaiseByCat.set(catId, (sumPaiseByCat.get(catId) || 0) + paise);
+  }
+
+  const limitsByCategory = new Map<string, number>();
+  let totalPaise = 0;
+  for (const catId of categoryIds) {
+    const sumPaise = sumPaiseByCat.get(catId) || 0;
+    if (sumPaise <= 0) continue;
+    const avgPaise = sumPaise / 3;
+    const rounded100Paise = Math.floor((avgPaise + 5000) / 10000) * 10000;
+    if (rounded100Paise > 0) {
+      limitsByCategory.set(catId, fromPaise(rounded100Paise));
+      totalPaise += rounded100Paise;
+    }
+  }
+
+  return {
+    limitsByCategory,
+    totalAmount: fromPaise(totalPaise),
+  };
+}
+
+export function splitRemainingEvenly(
+  leftToAssignPaise: number,
+  emptyCategoryIds: string[]
+): Map<string, number> {
+  const out = new Map<string, number>();
+  if (leftToAssignPaise <= 0 || emptyCategoryIds.length === 0) return out;
+  const count = emptyCategoryIds.length;
+  if (leftToAssignPaise % 100 === 0) {
+    const totalRupees = leftToAssignPaise / 100;
+    const base = Math.floor(totalRupees / count);
+    const rem = totalRupees % count;
+    emptyCategoryIds.forEach((catId, idx) => {
+      out.set(catId, base + (idx < rem ? 1 : 0));
+    });
+  } else {
+    const base = Math.floor(leftToAssignPaise / count);
+    const rem = leftToAssignPaise % count;
+    emptyCategoryIds.forEach((catId, idx) => {
+      out.set(catId, fromPaise(base + (idx < rem ? 1 : 0)));
+    });
+  }
+  return out;
+}
+
+export function planLegacyMonthlyBudgetPlans(
+  existingBudgets: Budget[],
+  existingPlans: MonthlyBudgetPlan[],
+  userId: string,
+  createId: () => string = () =>
+    typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      ? crypto.randomUUID()
+      : `plan-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+  createdAt: string = new Date().toISOString()
+): MonthlyBudgetPlan[] {
+  const uniqueBudgets = deduplicateById(existingBudgets);
+  if (uniqueBudgets.length === 0) return [];
+  const existingMonths = new Set(existingPlans.map((p) => p.month));
+  const sumPaiseByMonth = new Map<string, number>();
+  let fallbackUserId = userId;
+
+  for (const b of uniqueBudgets) {
+    const ms = resolveBudgetMonthStart(b);
+    if (!fallbackUserId && b.user_id) fallbackUserId = b.user_id;
+    const p = toPaise(Number(b.amount));
+    if (p > 0) {
+      sumPaiseByMonth.set(ms, (sumPaiseByMonth.get(ms) || 0) + p);
+    }
+  }
+
+  const additions: MonthlyBudgetPlan[] = [];
+  sumPaiseByMonth.forEach((sumPaise, monthStart) => {
+    if (!existingMonths.has(monthStart) && sumPaise > 0) {
+      additions.push({
+        id: createId(),
+        user_id: fallbackUserId,
+        month: monthStart,
+        total_amount: fromPaise(Math.min(sumPaise, MAX_MONTHLY_BUDGET_PAISE)),
+        created_at: createdAt,
+        updated_at: createdAt,
+      });
+    }
+  });
+  return additions;
 }
 
 /**

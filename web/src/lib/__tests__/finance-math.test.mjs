@@ -30,6 +30,13 @@ const {
   planLegacyBudgets12Months,
   evaluateNewBudgetAlerts,
   applyBudgetEditScope,
+  sanitizeBudgetAmountInput,
+  parseBudgetAmountPaise,
+  computeBudgetPlannerSummary,
+  copyLastMonthBudgetRows,
+  computeThreeMonthAverageBudgets,
+  splitRemainingEvenly,
+  planLegacyMonthlyBudgetPlans,
 } = mod.exports;
 
 // 1. Deduplication eliminates double-counted transactions with same id (e.g. optimistic + realtime race)
@@ -225,5 +232,83 @@ assert.equal(alerts100First.length, 1);
 assert.equal(alerts100First[0].threshold, 100);
 // New month resets alerts cleanly
 assert.equal(evaluateNewBudgetAlerts([janBills], [{ ...tx4200, date: '2027-01-05' }], [log80], 2027, 1).length, 1);
+
+// --- Monthly Budget Plans & Add/Edit Planner Tests ---
+const total31kPaise = parseBudgetAmountPaise('₹31,000');
+assert.equal(total31kPaise, 3100000);
+const plannerRows = [
+  { categoryId: 'cat-food', amountPaise: 1200000, repeatMonthly: true },
+  { categoryId: 'cat-groc', amountPaise: 800000, repeatMonthly: true },
+  { categoryId: 'cat-shop', amountPaise: 600000, repeatMonthly: true },
+  { categoryId: 'cat-bills', amountPaise: 500000, repeatMonthly: true },
+];
+const fullPlanner = computeBudgetPlannerSummary(total31kPaise, plannerRows);
+assert.equal(fullPlanner.assignedPaise, 3100000);
+assert.equal(fullPlanner.leftToAssignPaise, 0);
+assert.equal(fullPlanner.status, 'fully_assigned');
+assert.equal(fullPlanner.canSave, true);
+
+// Changing Bills to ₹7,000 -> -₹2,000 over total & Save blocked
+const overRows = plannerRows.map((r) => (r.categoryId === 'cat-bills' ? { ...r, amountPaise: 700000 } : r));
+const overPlanner = computeBudgetPlannerSummary(total31kPaise, overRows);
+assert.equal(overPlanner.leftToAssignPaise, -200000);
+assert.equal(overPlanner.overTotalPaise, 200000);
+assert.equal(overPlanner.status, 'over_total');
+assert.equal(overPlanner.canSave, false);
+
+// Lowering total does not alter category rows, shows over_total
+const loweredTotalPlanner = computeBudgetPlannerSummary(2500000, plannerRows);
+assert.equal(loweredTotalPlanner.status, 'over_total');
+assert.equal(loweredTotalPlanner.overTotalPaise, 600000);
+
+// Sanitization: commas pasted, negatives rejected, max ₹1,00,00,000 guard
+assert.equal(sanitizeBudgetAmountInput('₹ 1,25,000'), '125000');
+assert.equal(sanitizeBudgetAmountInput('-450.259'), '450.25');
+assert.equal(computeBudgetPlannerSummary(1000000100, plannerRows).isTotalValid, false);
+
+// Copy last month + 3-month avg rounded to nearest ₹100 + Split evenly remaining
+const novGroc = { id: 'b-nov-groc', user_id: 'u1', category_id: 'cat-groc', month: 11, year: 2026, month_start: '2026-11-01', repeat_monthly: false, amount: 7500, created_at: '2026-11-01T00:00:00Z' };
+const novFood = { ...novGroc, id: 'b-nov-food', category_id: 'cat-food', repeat_monthly: true, amount: 11000 };
+const copiedPrev = copyLastMonthBudgetRows([novGroc, novFood], 2026, 12);
+assert.equal(copiedPrev.get('cat-food').amount, 11000);
+assert.equal(copiedPrev.get('cat-groc').repeatMonthly, false);
+
+const avgHist = [
+  { id: 'h1', user_id: 'u1', category_id: 'cat-food', type: 'expense', amount: 9100, date: '2026-09-10', payment_method: 'upi', created_at: '' },
+  { id: 'h2', user_id: 'u1', category_id: 'cat-food', type: 'expense', amount: 9000, date: '2026-10-12', payment_method: 'upi', created_at: '' },
+  { id: 'h3', user_id: 'u1', category_id: 'cat-food', type: 'expense', amount: 9000, date: '2026-11-15', payment_method: 'upi', created_at: '' },
+  { id: 'h4', user_id: 'u1', category_id: 'cat-bills', type: 'expense', amount: 4500, date: '2026-10-05', payment_method: 'upi', created_at: '' },
+  { id: 'h5', user_id: 'u1', category_id: 'cat-bills', type: 'expense', amount: 4700, date: '2026-11-05', payment_method: 'upi', created_at: '' },
+];
+const avgRes = computeThreeMonthAverageBudgets(avgHist, ['cat-food', 'cat-bills', 'cat-shop'], 2026, 12);
+assert.equal(avgRes.limitsByCategory.get('cat-food'), 9000);
+assert.equal(avgRes.limitsByCategory.get('cat-bills'), 3100);
+assert.equal(avgRes.totalAmount, 12100);
+
+const split = splitRemainingEvenly(500000, ['c1', 'c2', 'c3']);
+assert.equal(split.get('c1'), 1667);
+assert.equal(split.get('c2'), 1667);
+assert.equal(split.get('c3'), 1666);
+
+// Dec Groceries ₹300 & unbudgeted Ent ₹500 under Total Plan ₹31,000 (assigned ₹20,000, unassigned ₹11,000)
+const decGroc = { id: 'b-dec-groc', user_id: 'u1', category_id: 'cat-groc', month: 12, year: 2026, month_start: '2026-12-01', repeat_monthly: true, amount: 8000, created_at: '2026-12-01T00:00:00Z' };
+const decFood = { ...decGroc, id: 'b-dec-food', category_id: 'cat-food', amount: 12000 };
+const txGroc300 = { id: 'tx-g300', user_id: 'u1', category_id: 'cat-groc', type: 'expense', amount: 300, date: '2026-12-04', payment_method: 'upi', created_at: '' };
+const txEnt500 = { id: 'tx-e500', user_id: 'u1', category_id: 'cat-ent', type: 'expense', amount: 500, date: '2026-12-05', payment_method: 'upi', created_at: '' };
+const decSummary = computeMonthlyBudgets([novGroc, decGroc, decFood], [txGroc300, txEnt500], 2026, 12, 31000);
+assert.equal(decSummary.planTotal, 31000);
+assert.equal(decSummary.assignedTotal, 20000);
+assert.equal(decSummary.unassigned, 11000);
+assert.equal(decSummary.totalSpentAllExpenses, 800);
+assert.equal(decSummary.spentOutsideBudgeted, 500);
+assert.equal(decSummary.planRemaining, 30200);
+assert.equal(decSummary.items.find((i) => i.budget.category_id === 'cat-groc').remaining, 7700);
+assert.equal(computeMonthlyBudgets([novGroc], [txGroc300, txEnt500], 2026, 11).totalSpentAllExpenses, 0);
+
+// Legacy plans migration creates plan per existing month equal to sum of limits
+const migratedPlans = planLegacyMonthlyBudgetPlans([novGroc, decGroc, decFood], [], 'u1');
+assert.equal(migratedPlans.length, 2);
+assert.equal(migratedPlans.find((p) => p.month === '2026-11-01').total_amount, 7500);
+assert.equal(migratedPlans.find((p) => p.month === '2026-12-01').total_amount, 20000);
 
 console.log('ALL WEB FINANCE MATH TESTS PASSED!');

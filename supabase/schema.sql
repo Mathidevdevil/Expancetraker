@@ -72,7 +72,18 @@ create table public.budgets (
     unique (user_id, category_id, month_start)
 );
 
--- 6b. Budget Alert Log Table (once per category per month per threshold)
+-- 6b. Monthly Budget Plans Table (One overall monthly limit per user & month)
+create table public.monthly_budget_plans (
+    id text primary key default gen_random_uuid()::text,
+    user_id text not null,
+    month date not null,
+    total_amount numeric(14, 2) not null check (total_amount > 0 and total_amount <= 10000000),
+    created_at timestamptz not null default now(),
+    updated_at timestamptz not null default now(),
+    unique (user_id, month)
+);
+
+-- 6c. Budget Alert Log Table (once per category per month per threshold)
 create table public.budget_alert_logs (
     id text primary key default gen_random_uuid()::text,
     user_id text not null,
@@ -90,6 +101,7 @@ create index if not exists idx_transactions_category on public.transactions(cate
 create index if not exists idx_transactions_trip on public.transactions(trip_id);
 create index if not exists idx_budgets_user_period on public.budgets(user_id, year, month);
 create index if not exists idx_budgets_user_month_start on public.budgets(user_id, month_start);
+create index if not exists idx_monthly_budget_plans_user_month on public.monthly_budget_plans(user_id, month);
 create index if not exists idx_budget_alert_logs_user_month on public.budget_alert_logs(user_id, month_start);
 create index if not exists idx_trips_user on public.trips(user_id);
 
@@ -123,6 +135,11 @@ create trigger trg_transactions_updated_at
 drop trigger if exists trg_budgets_updated_at on public.budgets;
 create trigger trg_budgets_updated_at
     before update on public.budgets
+    for each row execute function public.handle_updated_at();
+
+drop trigger if exists trg_monthly_budget_plans_updated_at on public.monthly_budget_plans;
+create trigger trg_monthly_budget_plans_updated_at
+    before update on public.monthly_budget_plans
     for each row execute function public.handle_updated_at();
 
 -- 9. Strict Owner-Scoped Row Level Security (RLS)
@@ -168,6 +185,15 @@ create policy "budgets_select_own" on public.budgets for select to authenticated
 create policy "budgets_insert_own" on public.budgets for insert to authenticated with check ((select auth.uid())::text = user_id);
 create policy "budgets_update_own" on public.budgets for update to authenticated using ((select auth.uid())::text = user_id) with check ((select auth.uid())::text = user_id);
 create policy "budgets_delete_own" on public.budgets for delete to authenticated using ((select auth.uid())::text = user_id);
+
+revoke all on table public.monthly_budget_plans from anon;
+grant select, insert, update, delete on table public.monthly_budget_plans to authenticated;
+alter table public.monthly_budget_plans enable row level security;
+
+create policy "monthly_budget_plans_select_own" on public.monthly_budget_plans for select to authenticated using ((select auth.uid())::text = user_id);
+create policy "monthly_budget_plans_insert_own" on public.monthly_budget_plans for insert to authenticated with check ((select auth.uid())::text = user_id);
+create policy "monthly_budget_plans_update_own" on public.monthly_budget_plans for update to authenticated using ((select auth.uid())::text = user_id) with check ((select auth.uid())::text = user_id);
+create policy "monthly_budget_plans_delete_own" on public.monthly_budget_plans for delete to authenticated using ((select auth.uid())::text = user_id);
 
 revoke all on table public.budget_alert_logs from anon;
 grant select, insert, update, delete on table public.budget_alert_logs to authenticated;

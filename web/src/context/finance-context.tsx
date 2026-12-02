@@ -7,6 +7,7 @@ import {
   Budget,
   BudgetAlertLog,
   BudgetEditScope,
+  MonthlyBudgetPlan,
   Trip,
   Loan,
   LoanPayment,
@@ -25,13 +26,19 @@ import {
 } from '@/lib/loan-linkage';
 import {
   applyBudgetEditScope,
+  computeBudgetPlannerSummary,
   deduplicateById,
   evaluateNewBudgetAlerts,
   formatMonthStart,
+  fromPaise,
   getCurrentIstYearMonth,
+  MAX_MONTHLY_BUDGET_PAISE,
   planLegacyBudgets12Months,
+  planLegacyMonthlyBudgetPlans,
   planRecurringMonthBudgets,
   resolveBudgetMonthStart,
+  toPaise,
+  type BudgetPlannerRowDraft,
 } from '@/lib/finance-math';
 import { DEFAULT_CATEGORIES, INITIAL_TRANSACTIONS, INITIAL_BUDGETS, INITIAL_TRIPS } from '@/lib/supabase/mock-data';
 import { createClient, isSupabaseConfigured } from '@/lib/supabase/client';
@@ -77,6 +84,7 @@ interface FinanceContextType {
   updateCategory: (id: string, cat: Partial<Category>) => Promise<void>;
   deleteCategory: (id: string) => Promise<void>;
   // Budgets
+  monthlyBudgetPlans: MonthlyBudgetPlan[];
   budgetAlertLogs: BudgetAlertLog[];
   setCategoryBudget: (
     categoryId: string,
@@ -85,6 +93,13 @@ interface FinanceContextType {
     amount: number,
     options?: { repeatMonthly?: boolean; scope?: BudgetEditScope; existingId?: string | null }
   ) => Promise<void>;
+  saveMonthlyBudgetPlanAndAllocations: (params: {
+    year: number;
+    month: number;
+    totalPaise: number;
+    rows: BudgetPlannerRowDraft[];
+    scope?: BudgetEditScope;
+  }) => Promise<void>;
   ensureMonthBudgetsInitialized: (year: number, month: number) => Promise<void>;
   deleteBudget: (id: string) => Promise<void>;
   // Trips
@@ -159,6 +174,7 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
   const [categories, setCategories] = useState<Category[]>(DEFAULT_CATEGORIES);
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [budgets, setBudgets] = useState<Budget[]>([]);
+  const [monthlyBudgetPlans, setMonthlyBudgetPlans] = useState<MonthlyBudgetPlan[]>([]);
   const [budgetAlertLogs, setBudgetAlertLogs] = useState<BudgetAlertLog[]>([]);
   const [trips, setTrips] = useState<Trip[]>([]);
   const [loans, setLoans] = useState<Loan[]>([]);
@@ -215,6 +231,7 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
       const storedCats = localStorage.getItem(`${LOCAL_STORAGE_KEY_PREFIX}categories`);
       const storedTxs = localStorage.getItem(`${LOCAL_STORAGE_KEY_PREFIX}transactions`);
       const storedBudgets = localStorage.getItem(`${LOCAL_STORAGE_KEY_PREFIX}budgets`);
+      const storedPlans = localStorage.getItem(`${LOCAL_STORAGE_KEY_PREFIX}monthly_budget_plans`);
       const storedBudgetAlerts = localStorage.getItem(`${LOCAL_STORAGE_KEY_PREFIX}budget_alert_logs`);
       const storedTrips = localStorage.getItem(`${LOCAL_STORAGE_KEY_PREFIX}trips`);
       const storedLoans = localStorage.getItem(`${LOCAL_STORAGE_KEY_PREFIX}loans`);
@@ -233,6 +250,13 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
           repeat_monthly: b.repeat_monthly !== false,
         }));
         setBudgets(deduplicateById(parsedBudgets));
+      }
+      if (storedPlans) {
+        const parsedPlans = (JSON.parse(storedPlans) as MonthlyBudgetPlan[]).map((p) => ({
+          ...p,
+          total_amount: Number(p.total_amount),
+        }));
+        setMonthlyBudgetPlans(deduplicateById(parsedPlans));
       }
       if (storedBudgetAlerts) setBudgetAlertLogs(deduplicateById(JSON.parse(storedBudgetAlerts)));
       if (storedTrips) setTrips(deduplicateById(JSON.parse(storedTrips)));
@@ -346,11 +370,12 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
       const queryIds = ids.length > 0 ? ids : [userId];
 
       const catFilter = ['user_id.is.null', ...queryIds.map((id) => `user_id.eq.${id}`)].join(',');
-      const [catsRes, tripsRes, txsRes, budgetsRes, alertLogsRes, loansRes, loanPaysRes] = await Promise.all([
+      const [catsRes, tripsRes, txsRes, budgetsRes, plansRes, alertLogsRes, loansRes, loanPaysRes] = await Promise.all([
         supabase.from('categories').select('*').or(catFilter).order('created_at', { ascending: true }),
         supabase.from('trips').select('*').in('user_id', queryIds).order('start_date', { ascending: false }),
         supabase.from('transactions').select('*').in('user_id', queryIds).order('date', { ascending: false }),
         supabase.from('budgets').select('*').in('user_id', queryIds),
+        supabase.from('monthly_budget_plans').select('*').in('user_id', queryIds),
         supabase.from('budget_alert_logs').select('*').in('user_id', queryIds),
         supabase.from('loans').select('*').in('user_id', queryIds).order('created_at', { ascending: false }),
         supabase.from('loan_payments').select('*').in('user_id', queryIds).order('date', { ascending: false }),
@@ -369,6 +394,16 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
               ...b,
               month_start: resolveBudgetMonthStart(b),
               repeat_monthly: b.repeat_monthly !== false,
+            }))
+          )
+        );
+      }
+      if (!plansRes.error && plansRes.data) {
+        setMonthlyBudgetPlans(
+          deduplicateById(
+            (plansRes.data as MonthlyBudgetPlan[]).map((p) => ({
+              ...p,
+              total_amount: Number(p.total_amount),
             }))
           )
         );
@@ -469,6 +504,21 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
       )
       .on(
         'postgres_changes',
+        { event: '*', schema: 'public', table: 'monthly_budget_plans', filter: `user_id=eq.${user.id}` },
+        (payload) => {
+          if (payload.eventType === 'INSERT') {
+            const p = payload.new as MonthlyBudgetPlan;
+            setMonthlyBudgetPlans((prev) => deduplicateById([...prev.filter((x) => x.id !== p.id), { ...p, total_amount: Number(p.total_amount) }]));
+          } else if (payload.eventType === 'UPDATE') {
+            const p = payload.new as MonthlyBudgetPlan;
+            setMonthlyBudgetPlans((prev) => deduplicateById(prev.map((x) => (x.id === p.id ? { ...p, total_amount: Number(p.total_amount) } : x))));
+          } else if (payload.eventType === 'DELETE') {
+            setMonthlyBudgetPlans((prev) => prev.filter((p) => p.id !== payload.old.id));
+          }
+        }
+      )
+      .on(
+        'postgres_changes',
         { event: '*', schema: 'public', table: 'budget_alert_logs', filter: `user_id=eq.${user.id}` },
         (payload) => {
           if (payload.eventType === 'INSERT') {
@@ -532,6 +582,7 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
       localStorage.setItem(`${LOCAL_STORAGE_KEY_PREFIX}categories`, JSON.stringify(categories));
       localStorage.setItem(`${LOCAL_STORAGE_KEY_PREFIX}transactions`, JSON.stringify(transactions));
       localStorage.setItem(`${LOCAL_STORAGE_KEY_PREFIX}budgets`, JSON.stringify(budgets));
+      localStorage.setItem(`${LOCAL_STORAGE_KEY_PREFIX}monthly_budget_plans`, JSON.stringify(monthlyBudgetPlans));
       localStorage.setItem(`${LOCAL_STORAGE_KEY_PREFIX}budget_alert_logs`, JSON.stringify(budgetAlertLogs));
       localStorage.setItem(`${LOCAL_STORAGE_KEY_PREFIX}trips`, JSON.stringify(trips));
       localStorage.setItem(`${LOCAL_STORAGE_KEY_PREFIX}loans`, JSON.stringify(loans));
@@ -539,7 +590,7 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
     } catch (e) {
       console.error('Failed to sync to localStorage', e);
     }
-  }, [categories, transactions, budgets, budgetAlertLogs, trips, loans, loanPayments]);
+  }, [categories, transactions, budgets, monthlyBudgetPlans, budgetAlertLogs, trips, loans, loanPayments]);
 
   // 4b. Non-destructive one-time legacy budget migration (assign current IST month + next 11 months)
   useEffect(() => {
@@ -589,6 +640,42 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
       localStorage.setItem(migKey, 'true');
     } catch (_) {}
   }, [isLoading, budgets, user?.id, userProfile?.email, isSupabaseLive, supabase]);
+
+  // 4b2. Non-destructive one-time legacy monthly_budget_plans backfill (plan total = sum of existing month limits)
+  useEffect(() => {
+    if (isLoading || budgets.length === 0) return;
+    const targetUserId = user?.id || (userProfile?.email && userProfile.email !== '' ? userProfile.email : 'user@spendwise.app');
+    const planMigKey = `spendwise_monthly_budget_plans_migrated_${targetUserId}`;
+    try {
+      if (localStorage.getItem(planMigKey) === 'true') return;
+    } catch (_) {}
+
+    const additions = planLegacyMonthlyBudgetPlans(budgets, monthlyBudgetPlans, targetUserId);
+    if (additions.length > 0) {
+      setMonthlyBudgetPlans((prev) => deduplicateById([...prev, ...additions]));
+      if (isSupabaseLive && targetUserId !== 'demo-user') {
+        void Promise.all(
+          additions.map((p) =>
+            supabase
+              .from('monthly_budget_plans')
+              .upsert(
+                {
+                  id: p.id,
+                  user_id: targetUserId,
+                  month: p.month,
+                  total_amount: p.total_amount,
+                },
+                { onConflict: 'user_id,month' }
+              )
+          )
+        ).catch((err) => console.warn('MonthlyBudgetPlan migration sync warning', err));
+      }
+    }
+
+    try {
+      localStorage.setItem(planMigKey, 'true');
+    } catch (_) {}
+  }, [isLoading, budgets, monthlyBudgetPlans, user?.id, userProfile?.email, isSupabaseLive, supabase]);
 
   // 4c. Record once-per-month per-category threshold alerts (80% & 100%)
   useEffect(() => {
@@ -1017,6 +1104,147 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
+  const saveMonthlyBudgetPlanAndAllocations = async ({
+    year,
+    month,
+    totalPaise,
+    rows,
+    scope = 'single_month',
+  }: {
+    year: number;
+    month: number;
+    totalPaise: number;
+    rows: BudgetPlannerRowDraft[];
+    scope?: BudgetEditScope;
+  }) => {
+    if (month < 1 || month > 12 || year < 2000 || year > 2100) return;
+    const summary = computeBudgetPlannerSummary(totalPaise, rows);
+    if (!summary.canSave) return;
+
+    const targetUserId = user?.id || (userProfile?.email && userProfile.email !== '' ? userProfile.email : 'user@spendwise.app');
+    const nowIso = new Date().toISOString();
+    const targetStart = formatMonthStart(year, month);
+    const totalAmount = fromPaise(Math.min(totalPaise, MAX_MONTHLY_BUDGET_PAISE));
+
+    const existingPlan = monthlyBudgetPlans.find((p) => p.month === targetStart);
+    const updatedTargetPlan: MonthlyBudgetPlan = {
+      id:
+        existingPlan?.id ||
+        (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+          ? crypto.randomUUID()
+          : `plan-${Date.now()}`),
+      user_id: existingPlan?.user_id || targetUserId,
+      month: targetStart,
+      total_amount: totalAmount,
+      created_at: existingPlan?.created_at || nowIso,
+      updated_at: nowIso,
+    };
+
+    const plansToSave: MonthlyBudgetPlan[] = [updatedTargetPlan];
+    if (scope === 'future_months') {
+      for (const future of monthlyBudgetPlans) {
+        if (future.month > targetStart) {
+          plansToSave.push({
+            ...future,
+            total_amount: totalAmount,
+            updated_at: nowIso,
+          });
+        }
+      }
+    }
+
+    setMonthlyBudgetPlans((prev) => {
+      const monthMap = new Map(plansToSave.map((p) => [p.month, p]));
+      const kept = prev.filter((p) => !monthMap.has(p.month));
+      return deduplicateById([...kept, ...plansToSave]);
+    });
+
+    const existingForMonth = new Map<string, Budget>();
+    for (const b of budgets) {
+      if (resolveBudgetMonthStart(b) === targetStart) {
+        existingForMonth.set(b.category_id, b);
+      }
+    }
+
+    const toUpsert: Budget[] = [];
+    const toDeleteIds: string[] = [];
+
+    for (const draft of rows) {
+      const existingRow = existingForMonth.get(draft.categoryId);
+      if (draft.amountPaise > 0) {
+        const scopedRows = applyBudgetEditScope({
+          allBudgets: budgets,
+          categoryId: draft.categoryId,
+          targetYear: year,
+          targetMonth: month,
+          newAmount: fromPaise(draft.amountPaise),
+          repeatMonthly: draft.repeatMonthly !== false,
+          scope,
+          userId: targetUserId,
+          existingId: existingRow?.id,
+          nowIso,
+        });
+        toUpsert.push(...scopedRows);
+      } else {
+        if (existingRow) {
+          toDeleteIds.push(existingRow.id);
+        }
+        if (scope === 'future_months') {
+          for (const b of budgets) {
+            if (b.category_id === draft.categoryId && resolveBudgetMonthStart(b) > targetStart && b.repeat_monthly !== false) {
+              toDeleteIds.push(b.id);
+            }
+          }
+        }
+      }
+    }
+
+    setBudgets((prev) => {
+      const delSet = new Set(toDeleteIds);
+      const upsertMap = new Map(toUpsert.map((u) => [`${u.category_id}|${resolveBudgetMonthStart(u)}`, u]));
+      const kept = prev.filter(
+        (b) => !delSet.has(b.id) && !upsertMap.has(`${b.category_id}|${resolveBudgetMonthStart(b)}`)
+      );
+      return deduplicateById([...kept, ...toUpsert]);
+    });
+
+    if (isSupabaseLive && targetUserId !== 'demo-user') {
+      try {
+        for (const p of plansToSave) {
+          await supabase.from('monthly_budget_plans').upsert(
+            {
+              id: p.id,
+              user_id: targetUserId,
+              month: p.month,
+              total_amount: p.total_amount,
+            },
+            { onConflict: 'user_id,month' }
+          );
+        }
+        for (const b of toUpsert) {
+          await supabase.from('budgets').upsert(
+            {
+              id: b.id,
+              user_id: targetUserId,
+              category_id: b.category_id,
+              month: b.month,
+              year: b.year,
+              month_start: b.month_start || formatMonthStart(b.year, b.month),
+              repeat_monthly: b.repeat_monthly !== false,
+              amount: b.amount,
+            },
+            { onConflict: 'user_id,category_id,month_start' }
+          );
+        }
+        for (const delId of toDeleteIds) {
+          await supabase.from('budgets').delete().eq('id', delId);
+        }
+      } catch (err) {
+        console.error('Error saving monthly budget plan to Supabase', err);
+      }
+    }
+  };
+
   const ensureMonthBudgetsInitialized = useCallback(
     async (year: number, month: number) => {
       if (month < 1 || month > 12 || year < 2000 || year > 2100) return;
@@ -1024,14 +1252,51 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
       const copies = planRecurringMonthBudgets(budgets, year, month, targetUserId);
       if (copies.length === 0) return;
 
+      const targetStart = formatMonthStart(year, month);
       setBudgets((prev) => {
-        const targetStart = formatMonthStart(year, month);
         if (prev.some((b) => resolveBudgetMonthStart(b) === targetStart)) return prev;
         return deduplicateById([...prev, ...copies]);
       });
 
+      let newPlanToSync: MonthlyBudgetPlan | null = null;
+      const existingPlan = monthlyBudgetPlans.find((p) => p.month === targetStart);
+      if (!existingPlan) {
+        const priorPlan = [...monthlyBudgetPlans]
+          .filter((p) => p.month < targetStart)
+          .sort((a, b) => (a.month < b.month ? 1 : -1))[0];
+        const copiedSumPaise = copies.reduce((acc, c) => acc + toPaise(Number(c.amount)), 0);
+        const priorPlanPaise = priorPlan ? toPaise(Number(priorPlan.total_amount)) : 0;
+        const nextPlanPaise = Math.min(Math.max(priorPlanPaise, copiedSumPaise), MAX_MONTHLY_BUDGET_PAISE);
+        if (nextPlanPaise > 0) {
+          const nowIso = new Date().toISOString();
+          newPlanToSync = {
+            id:
+              typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+                ? crypto.randomUUID()
+                : `plan-${Date.now()}`,
+            user_id: targetUserId,
+            month: targetStart,
+            total_amount: fromPaise(nextPlanPaise),
+            created_at: nowIso,
+            updated_at: nowIso,
+          };
+          setMonthlyBudgetPlans((prev) => (prev.some((p) => p.month === targetStart) ? prev : deduplicateById([...prev, newPlanToSync!])));
+        }
+      }
+
       if (isSupabaseLive && targetUserId !== 'demo-user') {
         try {
+          if (newPlanToSync) {
+            await supabase.from('monthly_budget_plans').upsert(
+              {
+                id: newPlanToSync.id,
+                user_id: targetUserId,
+                month: newPlanToSync.month,
+                total_amount: newPlanToSync.total_amount,
+              },
+              { onConflict: 'user_id,month' }
+            );
+          }
           for (const copy of copies) {
             await supabase.from('budgets').upsert(
               {
@@ -1052,7 +1317,7 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
         }
       }
     },
-    [budgets, user?.id, userProfile?.email, isSupabaseLive, supabase]
+    [budgets, monthlyBudgetPlans, user?.id, userProfile?.email, isSupabaseLive, supabase]
   );
 
   const deleteBudget = async (id: string) => {
@@ -1738,6 +2003,7 @@ ${transactionRows}
         transactions: enrichedTransactions,
         categories,
         budgets,
+        monthlyBudgetPlans,
         budgetAlertLogs,
         trips,
         currency,
@@ -1760,6 +2026,7 @@ ${transactionRows}
         updateCategory,
         deleteCategory,
         setCategoryBudget,
+        saveMonthlyBudgetPlanAndAllocations,
         ensureMonthBudgetsInitialized,
         deleteBudget,
         addTrip,

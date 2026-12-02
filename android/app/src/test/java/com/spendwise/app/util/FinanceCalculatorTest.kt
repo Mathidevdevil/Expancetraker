@@ -2,8 +2,10 @@ package com.spendwise.app.util
 
 import com.spendwise.app.data.model.BudgetAlertLogEntity
 import com.spendwise.app.data.model.BudgetEntity
+import com.spendwise.app.data.model.MonthlyBudgetPlanEntity
 import com.spendwise.app.data.model.TransactionEntity
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.YearMonth
@@ -216,5 +218,98 @@ class FinanceCalculatorTest {
         // New month resets alerts
         val janWarn = txWarn.copy(date = "2027-01-12")
         assertEquals(1, FinanceCalculator.evaluateNewBudgetAlerts(listOf(janBills), listOf(janWarn), listOf(log80), 2027, 1).size)
+    }
+
+    @Test
+    fun monthlyBudgetPlannerCalculationsHelpersValidationAndMigration() {
+        // 1. Total ₹31,000 = Food ₹12,000 + Groceries ₹8,000 + Shopping ₹6,000 + Bills ₹5,000 -> Fully assigned (₹0 left)
+        val totalPaise = FinanceCalculator.parseBudgetAmountPaise("₹31,000")
+        assertEquals(3_100_000L, totalPaise)
+        val rows = listOf(
+            BudgetPlannerRowDraft("cat-food", 1_200_000L),
+            BudgetPlannerRowDraft("cat-groc", 800_000L),
+            BudgetPlannerRowDraft("cat-shop", 600_000L),
+            BudgetPlannerRowDraft("cat-bills", 500_000L)
+        )
+        val fullSummary = FinanceCalculator.computeBudgetPlannerSummary(totalPaise, rows)
+        assertEquals(3_100_000L, fullSummary.assignedPaise)
+        assertEquals(0L, fullSummary.leftToAssignPaise)
+        assertEquals(BudgetPlannerStatus.FULLY_ASSIGNED, fullSummary.status)
+        assertTrue(fullSummary.canSave)
+
+        // 2. Changing Bills to ₹7,000 -> -₹2,000 over total, Save blocked
+        val overRows = rows.map { if (it.categoryId == "cat-bills") it.copy(amountPaise = 700_000L) else it }
+        val overSummary = FinanceCalculator.computeBudgetPlannerSummary(totalPaise, overRows)
+        assertEquals(-200_000L, overSummary.leftToAssignPaise)
+        assertEquals(200_000L, overSummary.overTotalPaise)
+        assertEquals(BudgetPlannerStatus.OVER_TOTAL, overSummary.status)
+        assertFalse(overSummary.canSave)
+
+        // Lowering total keeps category rows unchanged and enters OVER_TOTAL cleanly
+        val loweredTotalSummary = FinanceCalculator.computeBudgetPlannerSummary(2_500_000L, rows)
+        assertEquals(BudgetPlannerStatus.OVER_TOTAL, loweredTotalSummary.status)
+        assertEquals(600_000L, loweredTotalSummary.overTotalPaise)
+
+        // Comma-paste & negative sanitization + max total ₹1,00,00,000 guard
+        assertEquals("125000", FinanceCalculator.sanitizeBudgetAmountInput("₹ 1,25,000"))
+        assertEquals("500.50", FinanceCalculator.sanitizeBudgetAmountInput("-500.509"))
+        assertFalse(FinanceCalculator.computeBudgetPlannerSummary(1_000_000_100L, rows).isTotalValid)
+
+        // 3. Copy last month + 3-month average (rounded to nearest ₹100) + Split evenly remaining
+        val novFood = BudgetEntity(id = "nf", userId = "u1", categoryId = "cat-food", month = 11, year = 2026, monthStart = "2026-11-01", repeatMonthly = true, amount = 11000.0)
+        val novGroc = BudgetEntity(id = "ng", userId = "u1", categoryId = "cat-groc", month = 11, year = 2026, monthStart = "2026-11-01", repeatMonthly = false, amount = 7500.0)
+        val copied = FinanceCalculator.copyLastMonthBudgetRows(listOf(novFood, novGroc), 2026, 12)
+        assertEquals(11000.0, copied["cat-food"]!!.amount, 0.001)
+        assertEquals(false, copied["cat-groc"]!!.repeatMonthly)
+
+        val histTxs = listOf(
+            TransactionEntity(id = "h1", userId = "u1", categoryId = "cat-food", type = "expense", amount = 9100.0, date = "2026-09-10"),
+            TransactionEntity(id = "h2", userId = "u1", categoryId = "cat-food", type = "expense", amount = 9000.0, date = "2026-10-12"),
+            TransactionEntity(id = "h3", userId = "u1", categoryId = "cat-food", type = "expense", amount = 9000.0, date = "2026-11-15"), // sum=27100, avg=9033.33 -> rounds to 9000
+            TransactionEntity(id = "h4", userId = "u1", categoryId = "cat-bills", type = "expense", amount = 4500.0, date = "2026-10-05"),
+            TransactionEntity(id = "h5", userId = "u1", categoryId = "cat-bills", type = "expense", amount = 4700.0, date = "2026-11-05") // sum=9200, avg=3066.67 -> rounds to 3100
+        )
+        val avgRes = FinanceCalculator.computeThreeMonthAverageBudgets(histTxs, listOf("cat-food", "cat-bills", "cat-shop"), 2026, 12)
+        assertEquals(9000.0, avgRes.limitsByCategory["cat-food"]!!, 0.001)
+        assertEquals(3100.0, avgRes.limitsByCategory["cat-bills"]!!, 0.001)
+        assertEquals(12100.0, avgRes.totalAmount, 0.001)
+
+        val split = FinanceCalculator.splitRemainingEvenly(500_000L, listOf("c1", "c2", "c3")) // ₹5,000 across 3 = 1667 + 1667 + 1666
+        assertEquals(1667.0, split["c1"]!!, 0.001)
+        assertEquals(1667.0, split["c2"]!!, 0.001)
+        assertEquals(1666.0, split["c3"]!!, 0.001)
+
+        // 4 & 5. Expense ₹300 in Groceries Dec reduces Dec Groceries Left & Total Remaining without affecting Nov;
+        // unbudgeted expense reduces Total Remaining and populates spentOutsideBudgeted
+        val decGroc = BudgetEntity(id = "dg", userId = "u1", categoryId = "cat-groc", month = 12, year = 2026, monthStart = "2026-12-01", amount = 8000.0)
+        val decFood = BudgetEntity(id = "df", userId = "u1", categoryId = "cat-food", month = 12, year = 2026, monthStart = "2026-12-01", amount = 12000.0)
+        val groc300 = TransactionEntity(id = "g300", userId = "u1", categoryId = "cat-groc", type = "expense", amount = 300.0, date = "2026-12-04")
+        val ent500 = TransactionEntity(id = "e500", userId = "u1", categoryId = "cat-ent", type = "expense", amount = 500.0, date = "2026-12-05")
+        val decPlanAgg = FinanceCalculator.computeMonthlyBudgets(
+            budgets = listOf(novGroc, decGroc, decFood),
+            transactions = listOf(groc300, ent500),
+            targetYear = 2026,
+            targetMonth = 12,
+            explicitPlanTotal = 31000.0
+        )
+        assertEquals(31000.0, decPlanAgg.planTotal, 0.001)
+        assertEquals(20000.0, decPlanAgg.assignedTotal, 0.001)
+        assertEquals(11000.0, decPlanAgg.unassigned, 0.001)
+        assertEquals(800.0, decPlanAgg.totalSpentAllExpenses, 0.001)
+        assertEquals(500.0, decPlanAgg.spentOutsideBudgeted, 0.001)
+        assertEquals(30200.0, decPlanAgg.planRemaining, 0.001)
+        assertEquals(7700.0, decPlanAgg.items.first { it.budget.categoryId == "cat-groc" }.remaining, 0.001)
+        val novPlanAgg = FinanceCalculator.computeMonthlyBudgets(listOf(novGroc), listOf(groc300, ent500), 2026, 11)
+        assertEquals(0.0, novPlanAgg.totalSpentAllExpenses, 0.001)
+
+        // 6. Legacy migration creates plans whose total_amount equals sum of month limits
+        val migratedPlans = FinanceCalculator.planLegacyMonthlyBudgetPlans(
+            existingBudgets = listOf(novGroc, decGroc, decFood),
+            existingPlans = emptyList(),
+            userId = "u1"
+        )
+        assertEquals(2, migratedPlans.size)
+        assertEquals(7500.0, migratedPlans.first { it.month == "2026-11-01" }.totalAmount, 0.001)
+        assertEquals(20000.0, migratedPlans.first { it.month == "2026-12-01" }.totalAmount, 0.001)
     }
 }

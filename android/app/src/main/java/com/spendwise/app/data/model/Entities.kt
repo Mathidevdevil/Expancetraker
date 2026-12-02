@@ -85,6 +85,38 @@ data class BudgetEntity(
 
 @Serializable
 @Entity(
+    tableName = "monthly_budget_plans",
+    indices = [
+        Index(
+            name = "index_monthly_budget_plans_user_month",
+            value = ["userId", "month"],
+            unique = true
+        )
+    ]
+)
+data class MonthlyBudgetPlanEntity(
+    @PrimaryKey val id: String = UUID.randomUUID().toString(),
+    @SerialName("user_id") val userId: String,
+    val month: String, // YYYY-MM-01
+    @SerialName("total_amount_paise") val totalAmountPaise: Long = 0L,
+    @SerialName("created_at") val createdAt: String = "",
+    @Transient val syncStatus: SyncStatus = SyncStatus.SYNCED
+) {
+    val totalAmount: Double
+        get() = totalAmountPaise / 100.0
+}
+
+@Serializable
+data class MonthlyBudgetPlanRemoteDto(
+    val id: String,
+    @SerialName("user_id") val userId: String,
+    val month: String,
+    @SerialName("total_amount") val totalAmount: Double,
+    @SerialName("created_at") val createdAt: String = ""
+)
+
+@Serializable
+@Entity(
     tableName = "budget_alert_logs",
     indices = [
         Index(

@@ -60,6 +60,15 @@ export interface Budget {
   category?: Category | null;
 }
 
+export interface MonthlyBudgetPlan {
+  id: string;
+  user_id: string;
+  month: string; // YYYY-MM-01
+  total_amount: number;
+  created_at: string;
+  updated_at?: string;
+}
+
 export interface BudgetAlertLog {
   id: string;
   user_id: string;

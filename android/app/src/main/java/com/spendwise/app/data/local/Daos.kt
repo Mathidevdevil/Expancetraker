@@ -105,6 +105,9 @@ interface BudgetDao {
     @Query("SELECT * FROM budgets WHERE categoryId = :categoryId AND monthStart > :afterMonthStart AND syncStatus != 'PENDING_DELETE'")
     suspend fun getFutureBudgetsForCategory(categoryId: String, afterMonthStart: String): List<BudgetEntity>
 
+    @Query("SELECT * FROM budgets WHERE monthStart > :afterMonthStart AND syncStatus != 'PENDING_DELETE'")
+    suspend fun getFutureBudgetsAfter(afterMonthStart: String): List<BudgetEntity>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertOrUpdate(budget: BudgetEntity)
 
@@ -284,4 +287,49 @@ interface BudgetAlertLogDao {
 
     @Query("DELETE FROM budget_alert_logs")
     suspend fun clearAllAlertLogs()
+}
+
+@Dao
+interface MonthlyBudgetPlanDao {
+    @Query("SELECT * FROM monthly_budget_plans WHERE syncStatus != 'PENDING_DELETE' AND month = :month LIMIT 1")
+    fun getPlanForMonth(month: String): Flow<MonthlyBudgetPlanEntity?>
+
+    @Query("SELECT * FROM monthly_budget_plans WHERE syncStatus != 'PENDING_DELETE' AND month = :month LIMIT 1")
+    suspend fun getPlanForMonthOnce(month: String): MonthlyBudgetPlanEntity?
+
+    @Query("SELECT * FROM monthly_budget_plans WHERE syncStatus != 'PENDING_DELETE'")
+    fun getAllPlans(): Flow<List<MonthlyBudgetPlanEntity>>
+
+    @Query("SELECT * FROM monthly_budget_plans WHERE syncStatus != 'PENDING_DELETE'")
+    suspend fun getAllPlansOnce(): List<MonthlyBudgetPlanEntity>
+
+    @Query("SELECT * FROM monthly_budget_plans WHERE syncStatus != 'PENDING_DELETE' AND month > :afterMonth")
+    suspend fun getFuturePlansAfter(afterMonth: String): List<MonthlyBudgetPlanEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertOrUpdate(plan: MonthlyBudgetPlanEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAll(plans: List<MonthlyBudgetPlanEntity>)
+
+    @Query("DELETE FROM monthly_budget_plans WHERE id = :id")
+    suspend fun deletePermanently(id: String)
+
+    @Query("DELETE FROM monthly_budget_plans")
+    suspend fun clearAllPlans()
+
+    @Query("SELECT * FROM monthly_budget_plans WHERE syncStatus IN ('PENDING_INSERT', 'PENDING_UPDATE')")
+    suspend fun getPendingSyncPlans(): List<MonthlyBudgetPlanEntity>
+
+    @Query("SELECT * FROM monthly_budget_plans WHERE syncStatus = 'PENDING_DELETE'")
+    suspend fun getPendingDeletePlans(): List<MonthlyBudgetPlanEntity>
+
+    @Query("SELECT id FROM monthly_budget_plans WHERE syncStatus = 'SYNCED'")
+    suspend fun getSyncedIds(): List<String>
+
+    @Query("DELETE FROM monthly_budget_plans WHERE syncStatus = 'SYNCED' AND id IN (:ids)")
+    suspend fun deleteSyncedByIds(ids: List<String>)
+
+    @Query("UPDATE monthly_budget_plans SET syncStatus = :status WHERE id = :id")
+    suspend fun updateSyncStatus(id: String, status: SyncStatus)
 }

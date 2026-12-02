@@ -25,11 +25,12 @@ class Converters {
         TransactionEntity::class,
         BudgetEntity::class,
         BudgetAlertLogEntity::class,
+        MonthlyBudgetPlanEntity::class,
         TripEntity::class,
         LoanEntity::class,
         LoanPaymentEntity::class
     ],
-    version = 3,
+    version = 4,
     exportSchema = false
 )
 @TypeConverters(Converters::class)
@@ -38,6 +39,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun transactionDao(): TransactionDao
     abstract fun budgetDao(): BudgetDao
     abstract fun budgetAlertLogDao(): BudgetAlertLogDao
+    abstract fun monthlyBudgetPlanDao(): MonthlyBudgetPlanDao
     abstract fun tripDao(): TripDao
     abstract fun loanDao(): LoanDao
     abstract fun loanPaymentDao(): LoanPaymentDao
@@ -144,6 +146,47 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `monthly_budget_plans` (
+                        `id` TEXT NOT NULL,
+                        `userId` TEXT NOT NULL,
+                        `month` TEXT NOT NULL,
+                        `totalAmountPaise` INTEGER NOT NULL,
+                        `createdAt` TEXT NOT NULL,
+                        `syncStatus` TEXT NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS `index_monthly_budget_plans_user_month` ON `monthly_budget_plans` (`userId`, `month`)"
+                )
+                db.execSQL(
+                    """
+                    INSERT OR IGNORE INTO `monthly_budget_plans` (`id`, `userId`, `month`, `totalAmountPaise`, `createdAt`, `syncStatus`)
+                    SELECT
+                        lower(hex(randomblob(16))),
+                        `userId`,
+                        CASE
+                            WHEN `monthStart` != '' THEN `monthStart`
+                            ELSE printf('%04d-%02d-01', `year`, `month`)
+                        END AS plan_month,
+                        MIN(1000000000, CAST(ROUND(SUM(`amount`) * 100.0) AS INTEGER)) AS sum_paise,
+                        '',
+                        'PENDING_INSERT'
+                    FROM `budgets`
+                    WHERE `syncStatus` != 'PENDING_DELETE'
+                      AND (`monthStart` != '' OR (`year` BETWEEN 2000 AND 2100 AND `month` BETWEEN 1 AND 12))
+                    GROUP BY `userId`, plan_month
+                    HAVING sum_paise > 0
+                    """.trimIndent()
+                )
+            }
+        }
+
         fun getDatabase(context: Context, scope: CoroutineScope): AppDatabase {
             return INSTANCE ?: synchronized(this) {
                 val instance = Room.databaseBuilder(
@@ -151,7 +194,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "spendwise_db"
                 )
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                 .addCallback(DatabaseCallback(scope))
                 .fallbackToDestructiveMigration()
                 .build()
