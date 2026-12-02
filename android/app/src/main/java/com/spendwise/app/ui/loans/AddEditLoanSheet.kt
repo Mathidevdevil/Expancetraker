@@ -150,7 +150,7 @@ fun AddEditLoanSheet(
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        containerColor = if (isDark) Plum900 else Cream50,
+        containerColor = colors.solidSurface,
         contentColor = colors.textPrimary
     ) {
         Column(
@@ -363,12 +363,12 @@ fun AddEditLoanSheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(
-                        color = if (isDark) Plum800.copy(alpha = 0.4f) else Cream200.copy(alpha = 0.5f),
+                        color = colors.inputFill,
                         shape = RoundedCornerShape(14.dp)
                     )
                     .border(
                         1.dp,
-                        if (isDark) Gold500.copy(alpha = 0.25f) else Taupe300.copy(alpha = 0.5f),
+                        colors.surfaceBorder,
                         RoundedCornerShape(14.dp)
                     )
                     .padding(12.dp),

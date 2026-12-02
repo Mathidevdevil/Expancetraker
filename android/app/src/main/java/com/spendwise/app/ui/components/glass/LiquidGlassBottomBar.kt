@@ -13,6 +13,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -113,20 +114,17 @@ fun LiquidGlassBottomBar(
     isDark: Boolean = isSystemInDarkTheme()
 ) {
     val haptic = LocalHapticFeedback.current
+    val colors = MaterialTheme.spendwiseColors
     val barShape = remember { NotchedBarShape(notchRadius = 30.dp, cornerRadius = 28.dp) }
 
-    val baseFill = if (isDark) Plum900.copy(alpha = 0.88f) else Cream100.copy(alpha = 0.92f)
+    val baseFill = colors.solidSurface.copy(alpha = if (isDark) 0.88f else 0.92f)
     val sheenBrush = Brush.verticalGradient(
-        colors = if (isDark) {
-            listOf(Gold500.copy(alpha = 0.25f), Color(0x05FFFFFF))
-        } else {
-            listOf(Gold500.copy(alpha = 0.30f), Color(0x10FFFFFF))
-        }
+        colors = listOf(colors.primary.copy(alpha = if (isDark) 0.22f else 0.20f), Color.Transparent)
     )
-    val borderBrush = if (isDark) DarkGlassBorderBrush else LightGlassBorderBrush
+    val borderBrush = colors.glassBorderBrush
 
-    val shadowSpotColor = if (isDark) Plum950.copy(alpha = 0.8f) else Taupe900.copy(alpha = 0.25f)
-    val shadowAmbientColor = if (isDark) Color(0x33000000) else Taupe700.copy(alpha = 0.15f)
+    val shadowSpotColor = colors.background.copy(alpha = if (isDark) 0.8f else 0.25f)
+    val shadowAmbientColor = colors.textMuted.copy(alpha = 0.18f)
 
     val leftTabs = if (tabs.size >= 2) tabs.subList(0, 2) else tabs
     val rightTabs = if (tabs.size > 2) tabs.subList(2, tabs.size) else emptyList()
@@ -235,8 +233,9 @@ private fun BottomBarTabItem(
         label = "TabIconScale"
     )
 
-    val activeColor = if (isDark) Gold500 else Plum700
-    val inactiveColor = if (isDark) Taupe300 else Taupe700
+    val colors = MaterialTheme.spendwiseColors
+    val activeColor = if (isDark) colors.accent else colors.primary
+    val inactiveColor = colors.textMuted
 
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -277,7 +276,7 @@ private fun BottomBarTabItem(
                     .width(16.dp)
                     .height(2.dp)
                     .clip(RoundedCornerShape(1.dp))
-                    .background(Gold500)
+                    .background(activeColor)
             )
         } else {
             Spacer(modifier = Modifier.height(2.dp))
@@ -295,13 +294,13 @@ fun RaisedGoldAddButton(
     modifier: Modifier = Modifier
 ) {
     val haptic = LocalHapticFeedback.current
+    val colors = MaterialTheme.spendwiseColors
     val shape = CircleShape
 
-    val goldGradient = Brush.verticalGradient(
+    val buttonGradient = Brush.verticalGradient(
         colors = listOf(
-            Gold300,
-            Gold500,
-            Gold700
+            colors.accent.copy(alpha = 0.95f),
+            colors.primary
         )
     )
 
@@ -311,18 +310,18 @@ fun RaisedGoldAddButton(
             .shadow(
                 elevation = 14.dp,
                 shape = shape,
-                spotColor = Gold500.copy(alpha = 0.55f),
-                ambientColor = Gold500.copy(alpha = 0.25f),
+                spotColor = colors.primary.copy(alpha = 0.55f),
+                ambientColor = colors.primary.copy(alpha = 0.25f),
                 clip = false
             )
             .clip(shape)
-            .background(goldGradient, shape)
+            .background(buttonGradient, shape)
             .border(
                 width = 1.dp,
                 brush = Brush.verticalGradient(
                     listOf(
-                        Color(0xE6FFFFFF),
-                        Color(0x33FFFFFF)
+                        colors.accent.copy(alpha = 0.70f),
+                        colors.surfaceBorder
                     )
                 ),
                 shape = shape
@@ -336,7 +335,7 @@ fun RaisedGoldAddButton(
         Icon(
             imageVector = Icons.Default.Add,
             contentDescription = "Quick Add Transaction",
-            tint = Plum900,
+            tint = colors.onPrimary,
             modifier = Modifier.size(26.dp)
         )
     }

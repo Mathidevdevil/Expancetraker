@@ -148,54 +148,55 @@ fun ReportsScreen(viewModel: ReportsViewModel) {
 
         // Summary Metric Row
         item {
+            val swColors = MaterialTheme.spendwiseColors
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Surface(
                     shape = RoundedCornerShape(16.dp),
-                    color = EmeraldIncome.copy(alpha = 0.12f),
+                    color = swColors.income.copy(alpha = 0.12f),
                     modifier = Modifier.weight(1f)
                 ) {
                     Column(modifier = Modifier.padding(12.dp)) {
-                        Text("Total Income", style = MaterialTheme.typography.labelSmall, color = EmeraldIncome)
+                        Text("Total Income", style = MaterialTheme.typography.labelSmall, color = swColors.income)
                         Text(
                             "+${state.currencySymbol}${state.totalIncome.toInt()}",
                             fontWeight = FontWeight.Bold,
                             style = MaterialTheme.typography.titleMedium,
-                            color = EmeraldIncome
+                            color = swColors.income
                         )
                     }
                 }
 
                 Surface(
                     shape = RoundedCornerShape(16.dp),
-                    color = RoseExpense.copy(alpha = 0.12f),
+                    color = swColors.expense.copy(alpha = 0.12f),
                     modifier = Modifier.weight(1f)
                 ) {
                     Column(modifier = Modifier.padding(12.dp)) {
-                        Text("Total Expense", style = MaterialTheme.typography.labelSmall, color = RoseExpense)
+                        Text("Total Expense", style = MaterialTheme.typography.labelSmall, color = swColors.expense)
                         Text(
                             "-${state.currencySymbol}${state.totalExpense.toInt()}",
                             fontWeight = FontWeight.Bold,
                             style = MaterialTheme.typography.titleMedium,
-                            color = RoseExpense
+                            color = swColors.expense
                         )
                     }
                 }
 
                 Surface(
                     shape = RoundedCornerShape(16.dp),
-                    color = IndigoPrimary.copy(alpha = 0.12f),
+                    color = swColors.primary.copy(alpha = 0.12f),
                     modifier = Modifier.weight(1f)
                 ) {
                     Column(modifier = Modifier.padding(12.dp)) {
-                        Text("Savings Rate", style = MaterialTheme.typography.labelSmall, color = IndigoPrimary)
+                        Text("Savings Rate", style = MaterialTheme.typography.labelSmall, color = swColors.accent)
                         Text(
                             "${state.savingsRate.toInt()}%",
                             fontWeight = FontWeight.Bold,
                             style = MaterialTheme.typography.titleMedium,
-                            color = IndigoPrimary
+                            color = swColors.accent
                         )
                     }
                 }
@@ -204,6 +205,7 @@ fun ReportsScreen(viewModel: ReportsViewModel) {
 
         // Canvas Cashflow Chart
         item {
+            val swColors = MaterialTheme.spendwiseColors
             Card(
                 shape = RoundedCornerShape(20.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -222,11 +224,11 @@ fun ReportsScreen(viewModel: ReportsViewModel) {
                         Text("Monthly Trends (Last 6 Months)", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall)
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Box(modifier = Modifier.size(8.dp).clip(RoundedCornerShape(2.dp)).background(EmeraldIncome))
+                                Box(modifier = Modifier.size(8.dp).clip(RoundedCornerShape(2.dp)).background(swColors.income))
                                 Text("Income", style = MaterialTheme.typography.labelSmall)
                             }
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Box(modifier = Modifier.size(8.dp).clip(RoundedCornerShape(2.dp)).background(RoseExpense))
+                                Box(modifier = Modifier.size(8.dp).clip(RoundedCornerShape(2.dp)).background(swColors.expense))
                                 Text("Expense", style = MaterialTheme.typography.labelSmall)
                             }
                         }
@@ -253,7 +255,7 @@ fun ReportsScreen(viewModel: ReportsViewModel) {
 
                             // Draw Income Bar
                             drawRoundRect(
-                                color = EmeraldIncome,
+                                color = swColors.income,
                                 topLeft = Offset(xOffset, size.height - incomeHeight),
                                 size = Size(singleBarWidth, incomeHeight.coerceAtLeast(4f)),
                                 cornerRadius = CornerRadius(6f, 6f)
@@ -261,7 +263,7 @@ fun ReportsScreen(viewModel: ReportsViewModel) {
 
                             // Draw Expense Bar
                             drawRoundRect(
-                                color = RoseExpense,
+                                color = swColors.expense,
                                 topLeft = Offset(xOffset + singleBarWidth + 4f, size.height - expenseHeight),
                                 size = Size(singleBarWidth, expenseHeight.coerceAtLeast(4f)),
                                 cornerRadius = CornerRadius(6f, 6f)

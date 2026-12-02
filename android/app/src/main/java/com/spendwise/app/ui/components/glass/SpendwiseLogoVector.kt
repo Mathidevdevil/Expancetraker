@@ -14,25 +14,21 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-
-import com.spendwise.app.ui.theme.Gold300
-import com.spendwise.app.ui.theme.Gold500
-import com.spendwise.app.ui.theme.Gold700
-import com.spendwise.app.ui.theme.Plum700
-import com.spendwise.app.ui.theme.Plum800
-import com.spendwise.app.ui.theme.Plum900
+import com.spendwise.app.ui.theme.spendwiseColors
 
 /**
  * Spendwise 56dp Brand Wallet & Sparkle Logo Icon
- * Matches web/public/spendwise-icon.svg with royal plum gradient and champagne gold accents.
+ * Adapts dynamically to the active theme's logoTile gradient and letter/accent color.
  */
 @Composable
 fun SpendwiseLogoVector(
     modifier: Modifier = Modifier,
     size: Dp = 56.dp
 ) {
+    val swColors = MaterialTheme.spendwiseColors
     Canvas(modifier = modifier.size(size)) {
         val w = this.size.width
         val h = this.size.height
@@ -40,16 +36,16 @@ fun SpendwiseLogoVector(
 
         // Brand gradients
         val bgBrush = Brush.linearGradient(
-            colors = listOf(Plum700, Plum900),
+            colors = listOf(swColors.logoTileStart, swColors.logoTileEnd),
             start = Offset(0f, 0f),
             end = Offset(w, h)
         )
-        val goldBrush = Brush.linearGradient(
-            colors = listOf(Gold300, Gold500, Gold700),
+        val inkBrush = Brush.linearGradient(
+            colors = listOf(swColors.logoInk, swColors.logoInk.copy(alpha = 0.88f)),
             start = Offset(w * 0.25f, h * 0.25f),
             end = Offset(w * 0.75f, h * 0.75f)
         )
-        val goldBorder = Gold500.copy(alpha = 0.35f)
+        val tileBorder = swColors.logoInk.copy(alpha = 0.35f)
 
         // 1. Base Rounded Container
         val cornerRadius = CornerRadius(16f * scale, 16f * scale)
@@ -62,7 +58,7 @@ fun SpendwiseLogoVector(
             cornerRadius = cornerRadius
         )
         drawRoundRect(
-            color = goldBorder,
+            color = tileBorder,
             topLeft = Offset(inset, inset),
             size = rectSize,
             cornerRadius = cornerRadius,
@@ -76,7 +72,7 @@ fun SpendwiseLogoVector(
         val walletHeight = 19f * scale
         val walletRadius = CornerRadius(4f * scale, 4f * scale)
         drawRoundRect(
-            brush = goldBrush,
+            brush = inkBrush,
             topLeft = Offset(walletLeft, walletTop),
             size = Size(walletWidth, walletHeight),
             cornerRadius = walletRadius,
@@ -85,7 +81,7 @@ fun SpendwiseLogoVector(
 
         // 3. Dividing Line
         drawLine(
-            brush = goldBrush,
+            brush = inkBrush,
             start = Offset(15f * scale, 24f * scale),
             end = Offset(41f * scale, 24f * scale),
             strokeWidth = 2f * scale,
@@ -118,12 +114,12 @@ fun SpendwiseLogoVector(
             lineTo(fLeft, fBottom)
             close()
         }
-        drawPath(flapPath, Plum800, style = Fill)
-        drawPath(flapPath, brush = goldBrush, style = Stroke(width = 2f * scale))
+        drawPath(flapPath, swColors.logoTileEnd, style = Fill)
+        drawPath(flapPath, brush = inkBrush, style = Stroke(width = 2f * scale))
 
-        // Clasp gold dot
+        // Clasp dot
         drawCircle(
-            brush = goldBrush,
+            brush = inkBrush,
             radius = 1.5f * scale,
             center = Offset(36f * scale, 29.5f * scale)
         )
@@ -140,6 +136,6 @@ fun SpendwiseLogoVector(
             lineTo(20.8f * scale, 17.5f * scale)
             close()
         }
-        drawPath(sparkle, brush = goldBrush, style = Fill)
+        drawPath(sparkle, brush = inkBrush, style = Fill)
     }
 }

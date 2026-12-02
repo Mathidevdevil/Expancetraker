@@ -73,6 +73,7 @@ class MainActivity : ComponentActivity() {
             LaunchedEffect(Unit) {
                 dashboardViewModel.initLoansSideEffects(applicationContext)
             }
+            val themeId by dashboardViewModel.themeId.collectAsState()
             val themeMode by dashboardViewModel.themeMode.collectAsState()
             val isSystemDark = isSystemInDarkTheme()
             val isDark = when (themeMode) {
@@ -80,7 +81,7 @@ class MainActivity : ComponentActivity() {
                 "dark" -> true
                 else -> isSystemDark
             }
-            SpendwiseTheme(darkTheme = isDark) {
+            SpendwiseTheme(themeId = themeId, darkTheme = isDark) {
                 MainAppScaffold(
                     dashboardViewModel = dashboardViewModel,
                     isDark = isDark,

@@ -19,10 +19,9 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /**
- * Royal Plum + Champagne Taupe + Gold Trim Aurora Canvas.
- * Dark theme: Vertical gradient Plum-950 (#1A0810) to #12060B, with a soft Plum-700 (#5A1A2E) glow
- * at top-left and a faint Gold-500 (#D4AF6A) glow at bottom-right.
- * Light theme: Cream-100 (#F3E6D3) ground with soft taupe and plum ambient glows.
+ * Themed Aurora Canvas driven by MaterialTheme.spendwiseColors.
+ * Dark mode: Deep background with soft backgroundGlow ambient blobs.
+ * Light mode: Light tinted ground with soft ambient glows.
  * Respects Android "Reduce Motion" system setting.
  */
 @Composable
@@ -72,80 +71,40 @@ fun AuroraBackground(
             val height = size.height
 
             if (width > 0 && height > 0) {
-                if (isDark) {
-                    // Dark theme ambient glows:
-                    // 1. Soft Plum-700 ambient glow at top-left
-                    val plumOrbX = width * 0.15f + (width * 0.10f) * sin(animProgress.toDouble()).toFloat()
-                    val plumOrbY = height * 0.15f + (height * 0.08f) * cos(animProgress.toDouble()).toFloat()
-                    val plumRadius = width * 0.75f
+                val orb1X = width * 0.15f + (width * 0.10f) * sin(animProgress.toDouble()).toFloat()
+                val orb1Y = height * 0.15f + (height * 0.08f) * cos(animProgress.toDouble()).toFloat()
+                val orb1Radius = width * 0.75f
 
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            colors = listOf(
-                                Plum700.copy(alpha = 0.28f),
-                                Plum900.copy(alpha = 0.10f),
-                                Color.Transparent
-                            ),
-                            center = Offset(plumOrbX, plumOrbY),
-                            radius = plumRadius
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            colors.backgroundGlow.copy(alpha = colors.glowAlpha),
+                            colors.backgroundGlow.copy(alpha = colors.glowAlpha * 0.35f),
+                            Color.Transparent
                         ),
-                        radius = plumRadius,
-                        center = Offset(plumOrbX, plumOrbY)
-                    )
+                        center = Offset(orb1X, orb1Y),
+                        radius = orb1Radius
+                    ),
+                    radius = orb1Radius,
+                    center = Offset(orb1X, orb1Y)
+                )
 
-                    // 2. Faint Gold-500 glow at bottom-right
-                    val goldOrbX = width * 0.85f + (width * 0.08f) * cos((animProgress * 0.8).toDouble()).toFloat()
-                    val goldOrbY = height * 0.82f + (height * 0.09f) * sin((animProgress * 0.8).toDouble()).toFloat()
-                    val goldRadius = width * 0.65f
+                val orb2X = width * 0.85f + (width * 0.08f) * cos((animProgress * 0.8).toDouble()).toFloat()
+                val orb2Y = height * 0.82f + (height * 0.09f) * sin((animProgress * 0.8).toDouble()).toFloat()
+                val orb2Radius = width * 0.65f
 
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            colors = listOf(
-                                Gold500.copy(alpha = 0.16f),
-                                Color.Transparent
-                            ),
-                            center = Offset(goldOrbX, goldOrbY),
-                            radius = goldRadius
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            colors.accent.copy(alpha = if (colors.isDark) 0.16f else 0.22f),
+                            Color.Transparent
                         ),
-                        radius = goldRadius,
-                        center = Offset(goldOrbX, goldOrbY)
-                    )
-                } else {
-                    // Light theme: soft taupe and plum glows over cream-100
-                    val taupeOrbX = width * 0.20f + (width * 0.10f) * sin(animProgress.toDouble()).toFloat()
-                    val taupeOrbY = height * 0.20f + (height * 0.08f) * cos(animProgress.toDouble()).toFloat()
-                    val taupeRadius = width * 0.70f
-
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            colors = listOf(
-                                Taupe300.copy(alpha = 0.35f),
-                                Color.Transparent
-                            ),
-                            center = Offset(taupeOrbX, taupeOrbY),
-                            radius = taupeRadius
-                        ),
-                        radius = taupeRadius,
-                        center = Offset(taupeOrbX, taupeOrbY)
-                    )
-
-                    val plumLightOrbX = width * 0.80f + (width * 0.08f) * cos((animProgress * 0.8).toDouble()).toFloat()
-                    val plumLightOrbY = height * 0.75f + (height * 0.09f) * sin((animProgress * 0.8).toDouble()).toFloat()
-                    val plumLightRadius = width * 0.60f
-
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            colors = listOf(
-                                Plum300.copy(alpha = 0.25f),
-                                Color.Transparent
-                            ),
-                            center = Offset(plumLightOrbX, plumLightOrbY),
-                            radius = plumLightRadius
-                        ),
-                        radius = plumLightRadius,
-                        center = Offset(plumLightOrbX, plumLightOrbY)
-                    )
-                }
+                        center = Offset(orb2X, orb2Y),
+                        radius = orb2Radius
+                    ),
+                    radius = orb2Radius,
+                    center = Offset(orb2X, orb2Y)
+                )
             }
         }
 

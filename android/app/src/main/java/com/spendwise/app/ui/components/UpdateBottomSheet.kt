@@ -45,6 +45,7 @@ fun UpdateBottomSheet(
         skipPartiallyExpanded = true
     )
 
+    val swColors = MaterialTheme.spendwiseColors
     ModalBottomSheet(
         onDismissRequest = {
             if (!updateInfo.isMandatory && downloadState !is UpdateDownloadState.Downloading) {
@@ -53,7 +54,7 @@ fun UpdateBottomSheet(
         },
         sheetState = modalBottomSheetState,
         shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
-        containerColor = if (isDark) Plum900 else Cream50,
+        containerColor = swColors.solidSurface,
         dragHandle = {
             Box(
                 modifier = Modifier
@@ -61,7 +62,7 @@ fun UpdateBottomSheet(
                     .width(42.dp)
                     .height(4.dp)
                     .clip(CircleShape)
-                    .background(if (isDark) Gold500.copy(alpha = 0.3f) else Taupe500.copy(alpha = 0.3f))
+                    .background(swColors.surfaceBorder)
             )
         }
     ) {
@@ -80,8 +81,8 @@ fun UpdateBottomSheet(
                     .background(
                         Brush.linearGradient(
                             listOf(
-                                Plum700,
-                                Gold500
+                                swColors.logoTileStart,
+                                swColors.primary
                             )
                         )
                     ),
@@ -90,7 +91,7 @@ fun UpdateBottomSheet(
                 Icon(
                     imageVector = Icons.Default.AutoAwesome,
                     contentDescription = null,
-                    tint = Color.White,
+                    tint = swColors.onPrimary,
                     modifier = Modifier.size(32.dp)
                 )
             }
@@ -103,7 +104,7 @@ fun UpdateBottomSheet(
                 fontFamily = SfPro,
                 fontWeight = FontWeight.Bold,
                 fontSize = 22.sp,
-                color = if (isDark) Cream50 else Plum900
+                color = swColors.textPrimary
             )
 
             Spacer(modifier = Modifier.height(4.dp))
@@ -113,7 +114,7 @@ fun UpdateBottomSheet(
                 fontFamily = SfPro,
                 fontWeight = FontWeight.Normal,
                 fontSize = 14.sp,
-                color = if (isDark) Taupe300 else Taupe700
+                color = swColors.textMuted
             )
 
             Spacer(modifier = Modifier.height(20.dp))
@@ -122,10 +123,10 @@ fun UpdateBottomSheet(
             if (!updateInfo.changelog.isNullOrBlank()) {
                 Surface(
                     shape = RoundedCornerShape(18.dp),
-                    color = if (isDark) Plum950 else Cream100,
+                    color = swColors.inputFill,
                     border = androidx.compose.foundation.BorderStroke(
                         1.dp,
-                        if (isDark) Gold500.copy(alpha = 0.25f) else Taupe300
+                        swColors.surfaceBorder
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -141,7 +142,7 @@ fun UpdateBottomSheet(
                             fontFamily = SfPro,
                             fontWeight = FontWeight.SemiBold,
                             fontSize = 13.sp,
-                            color = if (isDark) Gold500 else Plum700
+                            color = swColors.accent
                         )
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(
@@ -150,7 +151,7 @@ fun UpdateBottomSheet(
                             fontWeight = FontWeight.Normal,
                             fontSize = 13.sp,
                             lineHeight = 19.sp,
-                            color = if (isDark) Cream50 else Plum900
+                            color = swColors.textPrimary
                         )
                     }
                 }
@@ -167,8 +168,8 @@ fun UpdateBottomSheet(
                             .height(54.dp),
                         shape = RoundedCornerShape(18.dp),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = if (isDark) Gold500 else Plum700,
-                            contentColor = if (isDark) Plum900 else Cream50
+                            containerColor = swColors.primary,
+                            contentColor = swColors.onPrimary
                         )
                     ) {
                         Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(20.dp))
@@ -194,7 +195,7 @@ fun UpdateBottomSheet(
                                 fontFamily = SfPro,
                                 fontWeight = FontWeight.Medium,
                                 fontSize = 14.sp,
-                                color = if (isDark) Taupe300 else Taupe700
+                                color = swColors.textMuted
                             )
                         }
                     }
@@ -215,14 +216,14 @@ fun UpdateBottomSheet(
                                 fontFamily = SfPro,
                                 fontWeight = FontWeight.Medium,
                                 fontSize = 14.sp,
-                                color = if (isDark) Cream50 else Plum900
+                                color = swColors.textPrimary
                             )
                             Text(
                                 text = "$percent%",
                                 fontFamily = SfPro,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 14.sp,
-                                color = Gold500
+                                color = swColors.accent
                             )
                         }
                         Spacer(modifier = Modifier.height(10.dp))
@@ -232,8 +233,8 @@ fun UpdateBottomSheet(
                                 .fillMaxWidth()
                                 .height(8.dp)
                                 .clip(RoundedCornerShape(4.dp)),
-                            color = Gold500,
-                            trackColor = if (isDark) Taupe900 else Taupe100
+                            color = swColors.primary,
+                            trackColor = swColors.surfaceBorder
                         )
                     }
                 }
@@ -250,8 +251,8 @@ fun UpdateBottomSheet(
                                 .height(54.dp),
                             shape = RoundedCornerShape(18.dp),
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = if (isDark) IncomeDark else IncomeLight,
-                                contentColor = if (isDark) Plum950 else Color.White
+                                containerColor = swColors.income,
+                                contentColor = swColors.onPrimary
                             )
                         ) {
                             Icon(Icons.Default.InstallMobile, contentDescription = null, modifier = Modifier.size(20.dp))
@@ -269,7 +270,7 @@ fun UpdateBottomSheet(
                         // Play Protect Guidance Tip
                         Surface(
                             shape = RoundedCornerShape(12.dp),
-                            color = if (isDark) Color(0x1A6366F1) else Color(0x106366F1),
+                            color = swColors.primary.copy(alpha = 0.12f),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Row(
@@ -281,7 +282,7 @@ fun UpdateBottomSheet(
                                     fontFamily = SfPro,
                                     fontSize = 12.sp,
                                     lineHeight = 16.sp,
-                                    color = if (isDark) Color(0xFFC7D2FE) else Color(0xFF4338CA)
+                                    color = swColors.accent
                                 )
                             }
                         }
@@ -319,8 +320,8 @@ fun UpdateBottomSheet(
                                 .height(50.dp),
                             shape = RoundedCornerShape(16.dp),
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = AppleIndigo,
-                                contentColor = Color.White
+                                containerColor = swColors.primary,
+                                contentColor = swColors.onPrimary
                             )
                         ) {
                             Text("Retry Download", fontFamily = SfPro, fontWeight = FontWeight.Bold)

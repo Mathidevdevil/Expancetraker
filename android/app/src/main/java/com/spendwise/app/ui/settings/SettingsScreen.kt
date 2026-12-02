@@ -5,6 +5,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -53,6 +55,7 @@ class SettingsViewModel @Inject constructor(
     private val updateManager: UpdateManager
 ) : ViewModel() {
     val userProfile: StateFlow<UserProfile> = repository.userProfile
+    val themeId: StateFlow<AppThemeId> = repository.themeId
     val themeMode: StateFlow<String> = repository.themeMode
     val voiceLanguage: StateFlow<String> = repository.voiceLanguage
 
@@ -86,6 +89,10 @@ class SettingsViewModel @Inject constructor(
         CurrencyOption("EUR", "€", "Euro"),
         CurrencyOption("GBP", "£", "British Pound")
     )
+
+    fun setThemeId(themeId: AppThemeId) {
+        repository.setThemeId(themeId)
+    }
 
     fun setThemeMode(mode: String) {
         repository.setThemeMode(mode)
@@ -146,6 +153,7 @@ fun SettingsScreen(
     isDark: Boolean = isSystemInDarkTheme()
 ) {
     val userProfile by viewModel.userProfile.collectAsState()
+    val currentThemeId by viewModel.themeId.collectAsState()
     val currentThemeMode by viewModel.themeMode.collectAsState()
     val voiceLanguage by viewModel.voiceLanguage.collectAsState()
     val autoMarkEmiPaid by viewModel.autoMarkEmiPaid.collectAsState()
@@ -159,6 +167,7 @@ fun SettingsScreen(
     var isExportSheetOpen by remember { mutableStateOf(false) }
     val haptic = LocalHapticFeedback.current
     val scrollState = rememberScrollState()
+    val swColors = MaterialTheme.spendwiseColors
 
     Column(
         modifier = Modifier
@@ -214,11 +223,12 @@ fun SettingsScreen(
             }
         }
 
-        // 1. Theme & Appearance Card
+        // 1. Appearance Card (Theme + Mode)
+        val swColors = MaterialTheme.spendwiseColors
         Surface(
             shape = RoundedCornerShape(22.dp),
-            color = MaterialTheme.colorScheme.surface,
-            border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+            color = swColors.surface,
+            border = androidx.compose.foundation.BorderStroke(1.dp, swColors.surfaceBorder),
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(
@@ -231,37 +241,127 @@ fun SettingsScreen(
                 ) {
                     Surface(
                         shape = RoundedCornerShape(12.dp),
-                        color = MaterialTheme.colorScheme.primaryContainer,
+                        color = swColors.primary.copy(alpha = 0.16f),
                         modifier = Modifier.size(42.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 Icons.Default.Palette,
                                 contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
+                                tint = swColors.accent,
                                 modifier = Modifier.size(20.dp)
                             )
                         }
                     }
                     Column {
                         Text(
-                            text = "Theme & Appearance",
+                            text = "Appearance",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onBackground
+                            color = swColors.textPrimary
                         )
                         Text(
-                            text = "Select Dark, Light, or follow System",
+                            text = "Choose a theme and light or dark mode",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = swColors.textMuted
                         )
                     }
                 }
 
-                // 3-Option Segmented Pill Selector
+                // (a) Theme: horizontally scrolling row of 6 preview cards
+                Text(
+                    text = "Theme",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = swColors.textMuted
+                )
+                LazyRow(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    items(AppThemeId.entries) { candidateTheme ->
+                        val isThemeSelected = currentThemeId == candidateTheme
+                        val previewSpec = ThemeRegistry.specFor(candidateTheme, isDark)
+                        val previewSurface = if (isDark) {
+                            Color.White.copy(alpha = 0.07f)
+                        } else {
+                            Color.White.copy(alpha = 0.60f)
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = previewSpec.background,
+                            border = androidx.compose.foundation.BorderStroke(
+                                width = if (isThemeSelected) 2.dp else 1.dp,
+                                color = if (isThemeSelected) swColors.accent else previewSpec.accent.copy(alpha = 0.25f)
+                            ),
+                            modifier = Modifier
+                                .width(116.dp)
+                                .clickable {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    viewModel.setThemeId(candidateTheme)
+                                }
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(10.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                // Mini preview: background + glass card + primary dot
+                                Surface(
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = previewSurface,
+                                    border = androidx.compose.foundation.BorderStroke(
+                                        1.dp,
+                                        previewSpec.accent.copy(alpha = 0.28f)
+                                    ),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(42.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .padding(horizontal = 8.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(14.dp)
+                                                .clip(CircleShape)
+                                                .background(previewSpec.primary)
+                                        )
+                                        Box(
+                                            modifier = Modifier
+                                                .width(42.dp)
+                                                .height(6.dp)
+                                                .clip(RoundedCornerShape(3.dp))
+                                                .background(previewSpec.textPrimary.copy(alpha = 0.72f))
+                                        )
+                                    }
+                                }
+                                Text(
+                                    text = candidateTheme.displayName,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = if (isThemeSelected) FontWeight.ExtraBold else FontWeight.SemiBold,
+                                    color = previewSpec.textPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // (b) Mode: 3-Option Segmented Pill Selector (System, Light, Dark)
+                Text(
+                    text = "Mode",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = swColors.textMuted
+                )
                 Surface(
                     shape = RoundedCornerShape(16.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    color = swColors.inputFill,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
@@ -271,15 +371,15 @@ fun SettingsScreen(
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         listOf(
-                            Triple("dark", "Dark", Icons.Default.DarkMode),
+                            Triple("system", "System", Icons.Default.SettingsBrightness),
                             Triple("light", "Light", Icons.Default.LightMode),
-                            Triple("system", "System", Icons.Default.SettingsBrightness)
+                            Triple("dark", "Dark", Icons.Default.DarkMode)
                         ).forEach { (modeKey, label, icon) ->
                             val isSelected = currentThemeMode == modeKey
                             Surface(
                                 shape = RoundedCornerShape(12.dp),
-                                color = if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent,
-                                contentColor = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = if (isSelected) swColors.primary else Color.Transparent,
+                                contentColor = if (isSelected) swColors.onPrimary else swColors.textMuted,
                                 modifier = Modifier
                                     .weight(1f)
                                     .clickable {
@@ -593,14 +693,14 @@ fun SettingsScreen(
             ) {
                 Surface(
                     shape = RoundedCornerShape(12.dp),
-                    color = IncomeEmerald.copy(alpha = 0.15f),
+                    color = swColors.income.copy(alpha = 0.15f),
                     modifier = Modifier.size(42.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
                             Icons.Default.CloudDone,
                             contentDescription = null,
-                            tint = IncomeEmerald,
+                            tint = swColors.income,
                             modifier = Modifier.size(20.dp)
                         )
                     }
@@ -638,14 +738,14 @@ fun SettingsScreen(
                 ) {
                     Surface(
                         shape = RoundedCornerShape(12.dp),
-                        color = Gold500.copy(alpha = 0.18f),
+                        color = swColors.primary.copy(alpha = 0.18f),
                         modifier = Modifier.size(42.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 Icons.Default.Mic,
                                 contentDescription = null,
-                                tint = Gold500,
+                                tint = swColors.accent,
                                 modifier = Modifier.size(20.dp)
                             )
                         }
@@ -676,10 +776,10 @@ fun SettingsScreen(
                         val isSelected = voiceLanguage == tag
                         Surface(
                             shape = RoundedCornerShape(12.dp),
-                            color = if (isSelected) Gold500 else Color.Transparent,
+                            color = if (isSelected) swColors.primary else Color.Transparent,
                             border = androidx.compose.foundation.BorderStroke(
                                 1.dp,
-                                if (isSelected) Gold500 else MaterialTheme.colorScheme.outline
+                                if (isSelected) swColors.primary else swColors.surfaceBorder
                             ),
                             modifier = Modifier
                                 .weight(1f)
@@ -695,7 +795,7 @@ fun SettingsScreen(
                                     text = label,
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = if (isSelected) Plum900 else MaterialTheme.colorScheme.onBackground,
+                                    color = if (isSelected) swColors.onPrimary else swColors.textPrimary,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -732,14 +832,14 @@ fun SettingsScreen(
             ) {
                 Surface(
                     shape = RoundedCornerShape(12.dp),
-                    color = Color(0xFF107C41).copy(alpha = 0.15f), // Excel Green
+                    color = swColors.income.copy(alpha = 0.15f),
                     modifier = Modifier.size(42.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
                             Icons.Default.FileDownload,
                             contentDescription = null,
-                            tint = Color(0xFF107C41),
+                            tint = swColors.income,
                             modifier = Modifier.size(20.dp)
                         )
                     }
@@ -831,14 +931,14 @@ fun SettingsScreen(
                         Icon(
                             Icons.Default.CloudDownload,
                             contentDescription = null,
-                            tint = if (isDark) AppleIndigoLight else AppleIndigo,
+                            tint = swColors.accent,
                             modifier = Modifier.size(20.dp)
                         )
                         Text(
                             text = "Check for Updates",
                             style = MaterialTheme.typography.bodyMedium,
                             fontWeight = FontWeight.SemiBold,
-                            color = if (isDark) AppleIndigoLight else AppleIndigo
+                            color = swColors.accent
                         )
                     }
 
@@ -846,7 +946,7 @@ fun SettingsScreen(
                         CircularProgressIndicator(
                             modifier = Modifier.size(18.dp),
                             strokeWidth = 2.dp,
-                            color = if (isDark) AppleIndigoLight else AppleIndigo
+                            color = swColors.accent
                         )
                     } else {
                         Icon(
@@ -878,8 +978,8 @@ fun SettingsScreen(
                 onLogout()
             },
             colors = ButtonDefaults.buttonColors(
-                containerColor = ExpenseRose.copy(alpha = 0.15f),
-                contentColor = ExpenseRose
+                containerColor = swColors.expense.copy(alpha = 0.15f),
+                contentColor = swColors.expense
             ),
             shape = RoundedCornerShape(18.dp),
             modifier = Modifier
@@ -900,16 +1000,16 @@ fun SettingsScreen(
             shape = RoundedCornerShape(26.dp),
             modifier = Modifier.border(
                 1.dp,
-                if (isDark) DarkGlassBorderBrush else LightGlassBorderBrush,
+                swColors.glassBorderBrush,
                 RoundedCornerShape(26.dp)
             ),
-            containerColor = if (isDark) SolidFallbackDark else Color.White,
+            containerColor = swColors.solidSurface,
             tonalElevation = 8.dp,
             title = {
                 Text(
                     "Choose Primary Currency",
                     fontWeight = FontWeight.Bold,
-                    color = if (isDark) TextPrimaryDark else TextPrimaryLight
+                    color = swColors.textPrimary
                 )
             },
             text = {
@@ -934,19 +1034,19 @@ fun SettingsScreen(
                                     isCurrencyDialogOpen = false
                                 },
                                 colors = RadioButtonDefaults.colors(
-                                    selectedColor = if (isDark) AppleIndigoLight else AppleIndigo
+                                    selectedColor = swColors.primary
                                 )
                             )
                             Column {
                                 Text(
                                     "${opt.name} (${opt.symbol})",
                                     fontWeight = FontWeight.SemiBold,
-                                    color = if (isDark) TextPrimaryDark else TextPrimaryLight
+                                    color = swColors.textPrimary
                                 )
                                 Text(
                                     opt.code,
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = if (isDark) TextMutedDark else TextMutedLight
+                                    color = swColors.textMuted
                                 )
                             }
                         }
@@ -956,7 +1056,7 @@ fun SettingsScreen(
             confirmButton = {},
             dismissButton = {
                 TextButton(onClick = { isCurrencyDialogOpen = false }) {
-                    Text("Close", color = if (isDark) TextMutedDark else TextMutedLight)
+                    Text("Close", color = swColors.textMuted)
                 }
             }
         )

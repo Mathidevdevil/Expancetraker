@@ -14,6 +14,7 @@ import com.spendwise.app.loans.LoanCalcPayment
 import com.spendwise.app.loans.LoanCalculator
 import com.spendwise.app.loans.LoanReminderWorker
 import com.spendwise.app.ui.loans.LoansViewModel
+import com.spendwise.app.ui.theme.AppThemeId
 import com.spendwise.app.util.FinanceCalculator
 import com.spendwise.app.voice.ParsedVoiceTransaction
 import com.spendwise.app.voice.VoiceTransactionParser
@@ -243,6 +244,7 @@ class DashboardViewModel @Inject constructor(
         }
     }
 
+    val themeId: StateFlow<AppThemeId> = repository.themeId
     val themeMode: StateFlow<String> = repository.themeMode
     val voiceLanguage: StateFlow<String> = repository.voiceLanguage
 
@@ -251,6 +253,10 @@ class DashboardViewModel @Inject constructor(
 
     fun logout() {
         repository.logout()
+    }
+
+    fun setThemeId(themeId: AppThemeId) {
+        repository.setThemeId(themeId)
     }
 
     fun setThemeMode(mode: String) {

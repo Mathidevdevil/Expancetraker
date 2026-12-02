@@ -63,7 +63,7 @@ export function EmiCalculatorView({ onSaveAsLoan }: EmiCalculatorViewProps) {
             <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
               Estimated Monthly EMI
             </p>
-            <p className="text-3xl sm:text-4xl font-black text-[#D4AF6A] tabular-nums mt-1">
+            <p className="text-3xl sm:text-4xl font-black text-accent tabular-nums mt-1">
               {formatInrPaise(summary.calculatedEmiPaise)}
             </p>
           </div>
@@ -76,7 +76,7 @@ export function EmiCalculatorView({ onSaveAsLoan }: EmiCalculatorViewProps) {
                 tenureMonths: String(tenureMonths),
               })
             }
-            className="inline-flex items-center gap-2 px-5 py-3 rounded-2xl bg-[#D4AF6A] text-[#2A0F1A] text-sm font-bold min-h-[44px] hover:opacity-95"
+            className="inline-flex items-center gap-2 px-5 py-3 rounded-2xl bg-primary text-primary-foreground text-sm font-bold min-h-[44px] hover:opacity-95"
           >
             <Calculator className="w-4 h-4" />
             Save as loan
@@ -84,20 +84,20 @@ export function EmiCalculatorView({ onSaveAsLoan }: EmiCalculatorViewProps) {
         </div>
 
         <div className="h-3 w-full rounded-full overflow-hidden flex bg-secondary">
-          <div className="bg-emerald-500 h-full" style={{ width: `${principalPct}%` }} />
-          <div className="bg-rose-500 h-full" style={{ width: `${100 - principalPct}%` }} />
+          <div className="bg-income h-full" style={{ width: `${principalPct}%` }} />
+          <div className="bg-expense h-full" style={{ width: `${100 - principalPct}%` }} />
         </div>
 
         <div className="grid grid-cols-3 gap-4 text-xs sm:text-sm">
           <div>
             <p className="text-muted-foreground">Principal</p>
-            <p className="font-bold text-emerald-500 tabular-nums">
+            <p className="font-bold text-income tabular-nums">
               {formatInrPaise(loanInput.principal_paise)}
             </p>
           </div>
           <div>
             <p className="text-muted-foreground">Total Interest</p>
-            <p className="font-bold text-rose-500 tabular-nums">
+            <p className="font-bold text-expense tabular-nums">
               {formatInrPaise(summary.totalInterestPayablePaise)}
             </p>
           </div>
@@ -115,7 +115,7 @@ export function EmiCalculatorView({ onSaveAsLoan }: EmiCalculatorViewProps) {
         <div className="space-y-2">
           <div className="flex justify-between text-sm">
             <span className="font-semibold text-foreground">Loan Amount</span>
-            <span className="font-bold text-[#D4AF6A] tabular-nums">
+            <span className="font-bold text-accent tabular-nums">
               {formatInrPaise(loanInput.principal_paise)}
             </span>
           </div>
@@ -127,14 +127,14 @@ export function EmiCalculatorView({ onSaveAsLoan }: EmiCalculatorViewProps) {
             value={principalRupees}
             onChange={(e) => setPrincipalRupees(Number(e.target.value))}
             aria-label="Loan Amount"
-            className="w-full accent-[#D4AF6A]"
+            className="w-full accent-primary"
           />
         </div>
 
         <div className="space-y-2">
           <div className="flex justify-between text-sm">
             <span className="font-semibold text-foreground">Interest Rate (% p.a.)</span>
-            <span className="font-bold text-[#D4AF6A] tabular-nums">{ratePercent}%</span>
+            <span className="font-bold text-accent tabular-nums">{ratePercent}%</span>
           </div>
           <input
             type="range"
@@ -144,14 +144,14 @@ export function EmiCalculatorView({ onSaveAsLoan }: EmiCalculatorViewProps) {
             value={ratePercent}
             onChange={(e) => setRatePercent(Number(e.target.value))}
             aria-label="Interest Rate"
-            className="w-full accent-[#D4AF6A]"
+            className="w-full accent-primary"
           />
         </div>
 
         <div className="space-y-2">
           <div className="flex justify-between text-sm">
             <span className="font-semibold text-foreground">Tenure</span>
-            <span className="font-bold text-[#D4AF6A] tabular-nums">
+            <span className="font-bold text-accent tabular-nums">
               {tenureMonths} months ({(tenureMonths / 12).toFixed(1)} yrs)
             </span>
           </div>
@@ -163,7 +163,7 @@ export function EmiCalculatorView({ onSaveAsLoan }: EmiCalculatorViewProps) {
             value={tenureMonths}
             onChange={(e) => setTenureMonths(Number(e.target.value))}
             aria-label="Tenure"
-            className="w-full accent-[#D4AF6A]"
+            className="w-full accent-primary"
           />
         </div>
       </div>
@@ -181,7 +181,7 @@ export function EmiCalculatorView({ onSaveAsLoan }: EmiCalculatorViewProps) {
             type="checkbox"
             checked={showWhatIf}
             onChange={(e) => setShowWhatIf(e.target.checked)}
-            className="w-5 h-5 accent-[#D4AF6A]"
+            className="w-5 h-5 accent-primary"
           />
         </label>
 
@@ -190,7 +190,7 @@ export function EmiCalculatorView({ onSaveAsLoan }: EmiCalculatorViewProps) {
             <div className="space-y-2">
               <div className="flex justify-between text-xs">
                 <span className="text-muted-foreground">Lump-sum Prepayment</span>
-                <span className="font-bold text-[#D4AF6A] tabular-nums">
+                <span className="font-bold text-accent tabular-nums">
                   {formatInrPaise(rupeesToPaise(prepayRupees))}
                 </span>
               </div>
@@ -202,7 +202,7 @@ export function EmiCalculatorView({ onSaveAsLoan }: EmiCalculatorViewProps) {
                 value={prepayRupees}
                 onChange={(e) => setPrepayRupees(Number(e.target.value))}
                 aria-label="Lump-sum Prepayment"
-                className="w-full accent-[#D4AF6A]"
+                className="w-full accent-primary"
               />
             </div>
 
@@ -219,7 +219,7 @@ export function EmiCalculatorView({ onSaveAsLoan }: EmiCalculatorViewProps) {
                   onClick={() => setPrepayMode(m.id)}
                   className={`px-4 py-2 rounded-xl text-xs font-semibold border min-h-[40px] ${
                     prepayMode === m.id
-                      ? 'bg-[#D4AF6A] text-[#2A0F1A] border-[#D4AF6A]'
+                      ? 'bg-primary text-primary-foreground border-primary'
                       : 'bg-secondary/40 text-foreground border-border'
                   }`}
                 >
@@ -229,8 +229,8 @@ export function EmiCalculatorView({ onSaveAsLoan }: EmiCalculatorViewProps) {
             </div>
 
             {whatIfPreview && (
-              <div className="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/25 text-xs space-y-1">
-                <p className="font-bold text-emerald-500">
+              <div className="p-4 rounded-2xl bg-income/10 border border-income/25 text-xs space-y-1">
+                <p className="font-bold text-income">
                   Interest Saved: {formatInrPaise(whatIfPreview.interestSavedPaise)}
                 </p>
                 <p className="text-foreground">

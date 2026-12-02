@@ -276,9 +276,10 @@ fun VoiceEntryBottomSheet(
         }
     }
 
-    val sheetBg = if (isDark) Plum950.copy(alpha = 0.96f) else Cream100.copy(alpha = 0.98f)
-    val primaryText = if (isDark) Cream50 else Plum900
-    val secondaryText = if (isDark) Taupe300 else Taupe700
+    val swColors = MaterialTheme.spendwiseColors
+    val sheetBg = swColors.solidSurface.copy(alpha = 0.97f)
+    val primaryText = swColors.textPrimary
+    val secondaryText = swColors.textMuted
 
     ModalBottomSheet(
         onDismissRequest = {
@@ -289,11 +290,12 @@ fun VoiceEntryBottomSheet(
         containerColor = sheetBg,
         dragHandle = {
             BottomSheetDefaults.DragHandle(
-                color = if (isDark) Gold500.copy(alpha = 0.45f) else Plum700.copy(alpha = 0.35f)
+                color = swColors.surfaceBorder
             )
         }
     ) {
-        Column(
+        val swColors = MaterialTheme.spendwiseColors
+    Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
@@ -324,11 +326,11 @@ fun VoiceEntryBottomSheet(
                         color = primaryText
                     )
                     Surface(
-                        color = Gold500.copy(alpha = 0.18f),
+                        color = swColors.primary.copy(alpha = 0.18f),
                         shape = RoundedCornerShape(10.dp),
                         modifier = Modifier.border(
                             1.dp,
-                            Gold500.copy(alpha = 0.4f),
+                            swColors.accent.copy(alpha = 0.4f),
                             RoundedCornerShape(10.dp)
                         )
                     ) {
@@ -336,7 +338,7 @@ fun VoiceEntryBottomSheet(
                             text = if (voiceLanguage == "ta-IN") "TA-IN" else "EN-IN",
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
-                            color = if (isDark) Gold300 else GoldTextOnLight,
+                            color = swColors.accent,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                         )
                     }
@@ -384,14 +386,15 @@ fun VoiceEntryBottomSheet(
 
                 VoiceSheetStage.PARSING -> {
                     GlassCard(isDark = isDark, isElevated = true, modifier = Modifier.fillMaxWidth()) {
-                        Column(
+                        val swColors = MaterialTheme.spendwiseColors
+    Column(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(24.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            CircularProgressIndicator(color = Gold500)
+                            CircularProgressIndicator(color = swColors.primary)
                             Text(
                                 text = "Parsing \"$rawTranscript\"...",
                                 style = MaterialTheme.typography.bodyMedium,
@@ -408,7 +411,8 @@ fun VoiceEntryBottomSheet(
                         "Could not capture voice input."
                     )
                     GlassCard(isDark = isDark, isElevated = true, modifier = Modifier.fillMaxWidth()) {
-                        Column(
+                        val swColors = MaterialTheme.spendwiseColors
+    Column(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(20.dp),
@@ -419,14 +423,14 @@ fun VoiceEntryBottomSheet(
                                 modifier = Modifier
                                     .size(56.dp)
                                     .clip(CircleShape)
-                                    .background(ExpenseDark.copy(alpha = 0.18f)),
+                                    .background(swColors.expense.copy(alpha = 0.18f)),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
                                     imageVector = if (err.type == VoiceSpeechErrorType.PERMISSION_DENIED)
                                         Icons.Default.MicOff else Icons.Default.Warning,
                                     contentDescription = null,
-                                    tint = ExpenseDark,
+                                    tint = swColors.expense,
                                     modifier = Modifier.size(28.dp)
                                 )
                             }
@@ -474,11 +478,11 @@ fun VoiceEntryBottomSheet(
                                             )
                                         }
                                     }) {
-                                        Text("Open App Settings", color = Gold500, fontWeight = FontWeight.SemiBold)
+                                        Text("Open App Settings", color = swColors.accent, fontWeight = FontWeight.SemiBold)
                                     }
                                 } else {
                                     TextButton(onClick = { launchSystemSpeechPrompt() }) {
-                                        Text("Use System Voice Dialog", color = Gold500, fontWeight = FontWeight.SemiBold)
+                                        Text("Use System Voice Dialog", color = swColors.accent, fontWeight = FontWeight.SemiBold)
                                     }
                                 }
                             }
@@ -527,7 +531,7 @@ fun VoiceEntryBottomSheet(
                                 },
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Medium,
-                                color = if (isDark) Cream50 else Plum900,
+                                color = swColors.textPrimary,
                                 modifier = Modifier.padding(12.dp)
                             )
                         }
@@ -538,7 +542,8 @@ fun VoiceEntryBottomSheet(
                         isElevated = true,
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Column(
+                        val swColors = MaterialTheme.spendwiseColors
+    Column(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(16.dp),
@@ -550,7 +555,7 @@ fun VoiceEntryBottomSheet(
                                     text = "Type",
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = if (missingType) WarningDark else secondaryText
+                                    color = if (missingType) swColors.warning else secondaryText
                                 )
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
@@ -558,7 +563,7 @@ fun VoiceEntryBottomSheet(
                                 ) {
                                     listOf("expense" to "Expense", "income" to "Income").forEach { (value, label) ->
                                         val isSelected = selectedType == value
-                                        val accentColor = if (value == "income") IncomeDark else ExpenseDark
+                                        val accentColor = if (value == "income") swColors.income else swColors.expense
                                         Box(
                                             modifier = Modifier
                                                 .weight(1f)
@@ -571,8 +576,8 @@ fun VoiceEntryBottomSheet(
                                                 .border(
                                                     1.5.dp,
                                                     if (isSelected) accentColor
-                                                    else if (missingType) WarningDark.copy(alpha = 0.7f)
-                                                    else Gold500.copy(alpha = 0.28f),
+                                                    else if (missingType) swColors.warning.copy(alpha = 0.7f)
+                                                    else swColors.surfaceBorder,
                                                     RoundedCornerShape(14.dp)
                                                 )
                                                 .clickable {
@@ -594,7 +599,7 @@ fun VoiceEntryBottomSheet(
                                 }
                             }
 
-                            HorizontalDivider(color = Gold500.copy(alpha = 0.16f))
+                            HorizontalDivider(color = swColors.surfaceBorder)
 
                             // 2. Amount (tappable to edit, displayed with INR grouping)
                             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -609,7 +614,7 @@ fun VoiceEntryBottomSheet(
                                         text = "Amount (INR)",
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.SemiBold,
-                                        color = if (missingAmount) WarningDark else secondaryText
+                                        color = if (missingAmount) swColors.warning else secondaryText
                                     )
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
@@ -620,12 +625,12 @@ fun VoiceEntryBottomSheet(
                                                 formatIndianInr(parsedAmount) else "Tap to enter",
                                             fontSize = 20.sp,
                                             fontWeight = FontWeight.ExtraBold,
-                                            color = if (missingAmount) WarningDark else Gold500
+                                            color = if (missingAmount) swColors.warning else swColors.accent
                                         )
                                         Icon(
                                             Icons.Default.Edit,
                                             contentDescription = "Edit amount",
-                                            tint = Gold500,
+                                            tint = swColors.accent,
                                             modifier = Modifier.size(16.dp)
                                         )
                                     }
@@ -645,8 +650,8 @@ fun VoiceEntryBottomSheet(
                                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                                         modifier = Modifier.fillMaxWidth(),
                                         colors = OutlinedTextFieldDefaults.colors(
-                                            focusedBorderColor = Gold500,
-                                            unfocusedBorderColor = Gold500.copy(alpha = 0.4f),
+                                            focusedBorderColor = swColors.accent,
+                                            unfocusedBorderColor = swColors.inputBorder,
                                             focusedTextColor = primaryText,
                                             unfocusedTextColor = primaryText
                                         )
@@ -654,7 +659,7 @@ fun VoiceEntryBottomSheet(
                                 }
                             }
 
-                            HorizontalDivider(color = Gold500.copy(alpha = 0.16f))
+                            HorizontalDivider(color = swColors.surfaceBorder)
 
                             // 3. Category (tappable to expand & pick from existing list)
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -684,7 +689,7 @@ fun VoiceEntryBottomSheet(
                                         Icon(
                                             if (isEditingCategory) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
                                             contentDescription = "Change category",
-                                            tint = Gold500
+                                            tint = swColors.accent
                                         )
                                     }
                                 }
@@ -697,11 +702,11 @@ fun VoiceEntryBottomSheet(
                                                 modifier = Modifier
                                                     .clip(RoundedCornerShape(12.dp))
                                                     .background(
-                                                        if (isSelected) Gold500 else Plum800.copy(alpha = if (isDark) 0.7f else 0.12f)
+                                                        if (isSelected) swColors.primary else swColors.inputFill
                                                     )
                                                     .border(
                                                         1.dp,
-                                                        if (isSelected) Gold500 else Gold500.copy(alpha = 0.25f),
+                                                        if (isSelected) swColors.primary else swColors.surfaceBorder,
                                                         RoundedCornerShape(12.dp)
                                                     )
                                                     .clickable {
@@ -717,7 +722,7 @@ fun VoiceEntryBottomSheet(
                                                     text = cat.name,
                                                     fontSize = 12.sp,
                                                     fontWeight = FontWeight.Bold,
-                                                    color = if (isSelected) Plum900 else primaryText
+                                                    color = if (isSelected) swColors.onPrimary else primaryText
                                                 )
                                             }
                                         }
@@ -725,7 +730,7 @@ fun VoiceEntryBottomSheet(
                                 }
                             }
 
-                            HorizontalDivider(color = Gold500.copy(alpha = 0.16f))
+                            HorizontalDivider(color = swColors.surfaceBorder)
 
                             // 4. Date (Today / Yesterday / Calendar Picker)
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -767,8 +772,8 @@ fun VoiceEntryBottomSheet(
                                                 .weight(1f)
                                                 .heightIn(min = 40.dp)
                                                 .clip(RoundedCornerShape(10.dp))
-                                                .background(if (isSel) Gold500 else Color.Transparent)
-                                                .border(1.dp, Gold500.copy(alpha = 0.35f), RoundedCornerShape(10.dp))
+                                                .background(if (isSel) swColors.primary else Color.Transparent)
+                                                .border(1.dp, swColors.surfaceBorder, RoundedCornerShape(10.dp))
                                                 .clickable { selectedDate = dVal },
                                             contentAlignment = Alignment.Center
                                         ) {
@@ -776,7 +781,7 @@ fun VoiceEntryBottomSheet(
                                                 text = label,
                                                 fontSize = 12.sp,
                                                 fontWeight = FontWeight.Bold,
-                                                color = if (isSel) Plum900 else primaryText
+                                                color = if (isSel) swColors.onPrimary else primaryText
                                             )
                                         }
                                     }
@@ -785,7 +790,7 @@ fun VoiceEntryBottomSheet(
                                             .weight(1f)
                                             .heightIn(min = 40.dp)
                                             .clip(RoundedCornerShape(10.dp))
-                                            .border(1.dp, Gold500.copy(alpha = 0.35f), RoundedCornerShape(10.dp))
+                                            .border(1.dp, swColors.surfaceBorder, RoundedCornerShape(10.dp))
                                             .clickable {
                                                 val cal = Calendar.getInstance()
                                                 runCatching {
@@ -809,13 +814,13 @@ fun VoiceEntryBottomSheet(
                                             text = "Pick Date",
                                             fontSize = 12.sp,
                                             fontWeight = FontWeight.Bold,
-                                            color = Gold500
+                                            color = swColors.accent
                                         )
                                     }
                                 }
                             }
 
-                            HorizontalDivider(color = Gold500.copy(alpha = 0.16f))
+                            HorizontalDivider(color = swColors.surfaceBorder)
 
                             // 5. Payment Method
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -838,10 +843,10 @@ fun VoiceEntryBottomSheet(
                                         Box(
                                             modifier = Modifier
                                                 .clip(RoundedCornerShape(10.dp))
-                                                .background(if (isSel) Gold500 else Color.Transparent)
+                                                .background(if (isSel) swColors.primary else Color.Transparent)
                                                 .border(
                                                     1.dp,
-                                                    if (isSel) Gold500 else Gold500.copy(alpha = 0.3f),
+                                                    if (isSel) swColors.primary else swColors.surfaceBorder,
                                                     RoundedCornerShape(10.dp)
                                                 )
                                                 .clickable { selectedPaymentMethod = key }
@@ -851,14 +856,14 @@ fun VoiceEntryBottomSheet(
                                                 text = label,
                                                 fontSize = 12.sp,
                                                 fontWeight = FontWeight.Bold,
-                                                color = if (isSel) Plum900 else primaryText
+                                                color = if (isSel) swColors.onPrimary else primaryText
                                             )
                                         }
                                     }
                                 }
                             }
 
-                            HorizontalDivider(color = Gold500.copy(alpha = 0.16f))
+                            HorizontalDivider(color = swColors.surfaceBorder)
 
                             // 6. Note (tappable to edit)
                             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -888,7 +893,7 @@ fun VoiceEntryBottomSheet(
                                         Icon(
                                             Icons.Default.Edit,
                                             contentDescription = "Edit note",
-                                            tint = Gold500,
+                                            tint = swColors.accent,
                                             modifier = Modifier.size(16.dp)
                                         )
                                     }
@@ -901,8 +906,8 @@ fun VoiceEntryBottomSheet(
                                         singleLine = true,
                                         modifier = Modifier.fillMaxWidth(),
                                         colors = OutlinedTextFieldDefaults.colors(
-                                            focusedBorderColor = Gold500,
-                                            unfocusedBorderColor = Gold500.copy(alpha = 0.4f),
+                                            focusedBorderColor = swColors.accent,
+                                            unfocusedBorderColor = swColors.inputBorder,
                                             focusedTextColor = primaryText,
                                             unfocusedTextColor = primaryText
                                         )
@@ -1008,7 +1013,8 @@ private fun ListeningContent(
         isHeroCard = true,
         modifier = Modifier.fillMaxWidth()
     ) {
-        Column(
+        val swColors = MaterialTheme.spendwiseColors
+    Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(24.dp),
@@ -1025,16 +1031,16 @@ private fun ListeningContent(
                         .size(104.dp)
                         .scale(pulseScale + dynamicBoost)
                         .clip(CircleShape)
-                        .background(Gold500.copy(alpha = 0.18f))
+                        .background(swColors.primary.copy(alpha = 0.18f))
                 )
-                // Inner gold mic circle
+                // Inner mic circle
                 Box(
                     modifier = Modifier
                         .size(72.dp)
                         .clip(CircleShape)
                         .background(
                             Brush.linearGradient(
-                                colors = listOf(Gold300, Gold500, Gold700)
+                                colors = listOf(swColors.accent, swColors.primary)
                             )
                         )
                         .semantics { contentDescription = "Listening for transaction" },
@@ -1043,7 +1049,7 @@ private fun ListeningContent(
                     Icon(
                         imageVector = Icons.Default.Mic,
                         contentDescription = null,
-                        tint = Plum900,
+                        tint = swColors.onPrimary,
                         modifier = Modifier.size(34.dp)
                     )
                 }
@@ -1061,8 +1067,8 @@ private fun ListeningContent(
                     .fillMaxWidth()
                     .defaultMinSize(minHeight = 64.dp)
                     .clip(RoundedCornerShape(16.dp))
-                    .background(if (isDark) Plum900.copy(alpha = 0.65f) else Cream200.copy(alpha = 0.8f))
-                    .border(1.dp, Gold500.copy(alpha = 0.28f), RoundedCornerShape(16.dp))
+                    .background(swColors.surface)
+                    .border(1.dp, swColors.surfaceBorder, RoundedCornerShape(16.dp))
                     .padding(14.dp),
                 contentAlignment = Alignment.Center
             ) {
@@ -1111,7 +1117,7 @@ private fun ListeningContent(
                     Text(
                         text = "Use System Mic",
                         fontSize = 12.sp,
-                        color = Gold500,
+                        color = swColors.accent,
                         fontWeight = FontWeight.SemiBold
                     )
                 }

@@ -16,6 +16,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -34,16 +35,9 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
+import com.spendwise.app.ui.theme.spendwiseColors
 import kotlin.math.PI
 import kotlin.math.sin
-
-private val ScenePlum950 = Color(0xFF1A0810)
-private val ScenePlum900 = Color(0xFF2A0F1A)
-private val ScenePlum700 = Color(0xFF5A1A2E)
-private val ScenePlumDeep = Color(0xFF11050A)
-private val SceneGoldLight = Color(0xFFF3DBA0)
-private val SceneGold = Color(0xFFD4AF6A)
-private val SceneGoldDark = Color(0xFF8A6420)
 
 private data class AndroidCoinSpec(
     val sizeDp: Dp,
@@ -255,14 +249,11 @@ fun Login3DScene(
         Modifier
     }
 
+    val swColors = MaterialTheme.spendwiseColors
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    colors = listOf(ScenePlum900, ScenePlum950, ScenePlumDeep)
-                )
-            )
+            .background(swColors.pageBackgroundBrush)
             .then(dragFallbackModifier)
             .statusBarsPadding()
             .navigationBarsPadding()
@@ -275,12 +266,12 @@ fun Login3DScene(
                 .fillMaxSize()
                 .clearAndSetSemantics { }
         ) {
-            // Soft plum glow at top-left
+            // Soft ambient glow at top-left
             drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(
-                        ScenePlum700.copy(alpha = 0.72f),
-                        ScenePlum700.copy(alpha = 0f)
+                        swColors.backgroundGlow.copy(alpha = swColors.glowAlpha * 1.4f),
+                        swColors.backgroundGlow.copy(alpha = 0f)
                     ),
                     center = Offset(size.width * 0.12f, size.height * 0.14f),
                     radius = size.maxDimension * 0.45f
@@ -289,12 +280,12 @@ fun Login3DScene(
                 center = Offset(size.width * 0.12f, size.height * 0.14f)
             )
 
-            // Faint gold glow at bottom-right
+            // Faint accent glow at bottom-right
             drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(
-                        SceneGold.copy(alpha = 0.20f),
-                        SceneGold.copy(alpha = 0f)
+                        swColors.accent.copy(alpha = if (swColors.isDark) 0.20f else 0.25f),
+                        swColors.accent.copy(alpha = 0f)
                     ),
                     center = Offset(size.width * 0.90f, size.height * 0.88f),
                     radius = size.maxDimension * 0.42f
@@ -324,12 +315,12 @@ fun Login3DScene(
             }
             drawPath(
                 path = sPath,
-                color = SceneGold.copy(alpha = 0.03f),
+                color = swColors.accent.copy(alpha = if (swColors.isDark) 0.03f else 0.06f),
                 style = Stroke(width = 76.dp.toPx(), cap = StrokeCap.Round)
             )
             drawPath(
                 path = sPath,
-                color = SceneGold.copy(alpha = 0.045f),
+                color = swColors.accent.copy(alpha = if (swColors.isDark) 0.045f else 0.08f),
                 style = Stroke(width = 34.dp.toPx(), cap = StrokeCap.Round)
             )
         }
@@ -358,11 +349,12 @@ fun Login3DScene(
                             .height(42.dp)
                             .clearAndSetSemantics { }
                     ) {
+                        val floorShadow = lerp(swColors.background, Color.Black, if (swColors.isDark) 0.72f else 0.45f)
                         drawOval(
                             brush = Brush.radialGradient(
                                 colors = listOf(
-                                    Color(0xD9050103),
-                                    Color(0x66100409),
+                                    floorShadow.copy(alpha = if (swColors.isDark) 0.85f else 0.30f),
+                                    floorShadow.copy(alpha = if (swColors.isDark) 0.40f else 0.12f),
                                     Color.Transparent
                                 ),
                                 center = Offset(size.width / 2f, size.height / 2f),
@@ -372,7 +364,7 @@ fun Login3DScene(
                     }
                 }
 
-                // Scattered 3D ₹ Gold Coins around perimeter (skip on flat fallback)
+                // Scattered 3D ₹ Coins around perimeter (skip on flat fallback)
                 if (!isFlatFallback) {
                     ANDROID_COINS.forEach { spec ->
                         GoldCoin3DCanvas(
@@ -401,8 +393,12 @@ fun Login3DScene(
                             alpha = entranceProgress.coerceIn(0f, 1f)
                         }
                 ) {
-                    // 15-Layer Extruded Slab Edge behind front face (First 2 Gold, Rest Dark Plum)
+                    // 15-Layer Extruded Slab Edge behind front face
                     if (!isFlatFallback) {
+                        val primaryEdge = swColors.accent
+                        val secondaryEdge = lerp(swColors.primary, swColors.background, 0.35f)
+                        val slabStart = lerp(swColors.solidSurface, swColors.background, 0.20f)
+                        val slabDeep = lerp(swColors.background, Color.Black, if (swColors.isDark) 0.55f else 0.18f)
                         Canvas(
                             modifier = Modifier
                                 .matchParentSize()
@@ -419,15 +415,10 @@ fun Login3DScene(
                                 val dx = stepX * layer
                                 val dy = stepY * layer
                                 val darkness = (layer - 2).coerceAtLeast(0) / (layerCount - 2f)
-                                val layerColor = when {
-                                    layer == 1 -> SceneGold
-                                    layer == 2 -> SceneGoldDark
-                                    else -> Color(
-                                        red = (0.16f - darkness * 0.11f).coerceAtLeast(0.03f),
-                                        green = (0.06f - darkness * 0.04f).coerceAtLeast(0.01f),
-                                        blue = (0.10f - darkness * 0.06f).coerceAtLeast(0.02f),
-                                        alpha = 0.98f
-                                    )
+                                val layerColor = when (layer) {
+                                    1 -> primaryEdge
+                                    2 -> secondaryEdge
+                                    else -> lerp(slabStart, slabDeep, darkness).copy(alpha = 0.98f)
                                 }
                                 drawRoundRect(
                                     color = layerColor,
@@ -439,7 +430,7 @@ fun Login3DScene(
                         }
                     }
 
-                    // Card Front Face: Plum Glass Gradient, Top-Left Sheen, 1.5dp Gold Border, Inner Glow
+                    // Card Front Face: Theme-Aware Glass Gradient, Specular Sheen, Border
                     val cardShape = RoundedCornerShape(16.dp)
                     Box(
                         modifier = Modifier
@@ -447,11 +438,19 @@ fun Login3DScene(
                             .clip(cardShape)
                             .background(
                                 brush = Brush.linearGradient(
-                                    colors = listOf(
-                                        ScenePlum700.copy(alpha = 0.84f),
-                                        ScenePlum900.copy(alpha = 0.93f),
-                                        ScenePlum950.copy(alpha = 0.97f)
-                                    ),
+                                    colors = if (swColors.isDark) {
+                                        listOf(
+                                            lerp(swColors.solidSurface, swColors.backgroundGlow, 0.25f).copy(alpha = 0.92f),
+                                            swColors.solidSurface.copy(alpha = 0.96f),
+                                            swColors.background.copy(alpha = 0.98f)
+                                        )
+                                    } else {
+                                        listOf(
+                                            swColors.solidSurfaceElevated.copy(alpha = 0.95f),
+                                            swColors.solidSurface.copy(alpha = 0.96f),
+                                            swColors.background.copy(alpha = 0.92f)
+                                        )
+                                    },
                                     start = Offset(0f, 0f),
                                     end = Offset(900f, 1400f)
                                 )
@@ -460,9 +459,9 @@ fun Login3DScene(
                                 width = 1.5.dp,
                                 brush = Brush.verticalGradient(
                                     colors = listOf(
-                                        SceneGoldLight.copy(alpha = 0.80f),
-                                        SceneGold.copy(alpha = 0.55f),
-                                        SceneGoldDark.copy(alpha = 0.45f)
+                                        swColors.accent.copy(alpha = 0.78f),
+                                        swColors.primary.copy(alpha = 0.52f),
+                                        swColors.surfaceBorder
                                     )
                                 ),
                                 shape = cardShape
@@ -477,7 +476,7 @@ fun Login3DScene(
                             drawRect(
                                 brush = Brush.radialGradient(
                                     colors = listOf(
-                                        SceneGoldLight.copy(alpha = 0.16f),
+                                        swColors.accent.copy(alpha = 0.16f),
                                         Color.Transparent
                                     ),
                                     center = Offset(size.width * 0.16f, size.height * 0.08f),
@@ -487,7 +486,7 @@ fun Login3DScene(
                             drawRect(
                                 brush = Brush.radialGradient(
                                     colors = listOf(
-                                        SceneGold.copy(alpha = 0.08f),
+                                        swColors.primary.copy(alpha = 0.08f),
                                         Color.Transparent
                                     ),
                                     center = Offset(size.width * 0.5f, size.height * 0.5f),
@@ -534,6 +533,7 @@ fun FloatingSpendwiseSLogo(
     modifier: Modifier = Modifier,
     size: Dp = 56.dp
 ) {
+    val swColors = MaterialTheme.spendwiseColors
     val tileShape = RoundedCornerShape(16.dp)
     Box(
         modifier = modifier
@@ -542,18 +542,18 @@ fun FloatingSpendwiseSLogo(
                 elevation = 18.dp,
                 shape = tileShape,
                 spotColor = Color.Black,
-                ambientColor = SceneGold.copy(alpha = 0.45f)
+                ambientColor = swColors.accent.copy(alpha = 0.45f)
             )
             .clip(tileShape)
             .background(
                 Brush.linearGradient(
-                    colors = listOf(ScenePlum700, ScenePlum900, ScenePlum950)
+                    colors = listOf(swColors.logoTileStart, swColors.logoTileEnd)
                 )
             )
             .border(
                 width = 1.5.dp,
                 brush = Brush.verticalGradient(
-                    colors = listOf(SceneGoldLight, SceneGold, SceneGoldDark)
+                    colors = listOf(swColors.logoInk.copy(alpha = 0.85f), swColors.logoInk.copy(alpha = 0.35f))
                 ),
                 shape = tileShape
             ),
@@ -602,7 +602,7 @@ fun FloatingSpendwiseSLogo(
             drawPath(
                 path = sPath,
                 brush = Brush.linearGradient(
-                    colors = listOf(SceneGoldLight, SceneGold, SceneGoldDark),
+                    colors = listOf(swColors.logoInk, swColors.logoInk.copy(alpha = 0.85f)),
                     start = Offset(0f, 0f),
                     end = Offset(w, h)
                 ),
@@ -613,7 +613,7 @@ fun FloatingSpendwiseSLogo(
 }
 
 /**
- * Thick 3D Champagne Gold Coin with ₹ emblem, radial face highlight, inner rim ring, and extruded edge.
+ * Thick 3D Coin with ₹ emblem, radial face highlight, inner rim ring, and extruded edge.
  */
 @Composable
 private fun GoldCoin3DCanvas(
@@ -623,6 +623,13 @@ private fun GoldCoin3DCanvas(
     reduceMotion: Boolean,
     modifier: Modifier = Modifier
 ) {
+    val swColors = MaterialTheme.spendwiseColors
+    val coinLight = swColors.accent
+    val coinMid = swColors.primary
+    val coinDark = lerp(swColors.primary, swColors.background, 0.36f)
+    val coinEdgeDeep = lerp(swColors.primary, Color.Black, 0.52f)
+    val coinInkColor = swColors.onPrimary.toArgb()
+
     val density = LocalDensity.current.density
     var visible by remember { mutableStateOf(reduceMotion) }
     LaunchedEffect(Unit) {
@@ -682,7 +689,7 @@ private fun GoldCoin3DCanvas(
             drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(
-                        SceneGold.copy(alpha = 0.25f),
+                        coinMid.copy(alpha = 0.25f),
                         Color.Transparent
                     ),
                     center = Offset(cx, cy),
@@ -693,11 +700,11 @@ private fun GoldCoin3DCanvas(
             )
         }
 
-        // Stacked thick coin edge layers (dark gold)
+        // Stacked thick coin edge layers
         val edgeLayers = 6
         val edgeOffsetStep = (radius * 0.032f)
         for (i in edgeLayers downTo 1) {
-            val edgeColor = if (i == 1) SceneGoldDark else Color(0xFF5E4110)
+            val edgeColor = if (i == 1) coinDark else coinEdgeDeep
             drawCircle(
                 color = edgeColor,
                 radius = radius,
@@ -705,10 +712,10 @@ private fun GoldCoin3DCanvas(
             )
         }
 
-        // Front gold face with radial highlight
+        // Front face with radial highlight
         drawCircle(
             brush = Brush.radialGradient(
-                colors = listOf(SceneGoldLight, SceneGold, SceneGoldDark),
+                colors = listOf(coinLight, coinMid, coinDark),
                 center = Offset(cx - radius * 0.32f, cy - radius * 0.34f),
                 radius = radius * 1.35f
             ),
@@ -718,13 +725,13 @@ private fun GoldCoin3DCanvas(
 
         // Outer bright rim & inner recessed ring
         drawCircle(
-            color = SceneGoldLight.copy(alpha = 0.85f),
+            color = coinLight.copy(alpha = 0.85f),
             radius = radius - 1.dp.toPx(),
             center = Offset(cx, cy),
             style = Stroke(width = 1.2.dp.toPx())
         )
         drawCircle(
-            color = SceneGoldDark.copy(alpha = 0.60f),
+            color = coinDark.copy(alpha = 0.60f),
             radius = radius * 0.77f,
             center = Offset(cx, cy),
             style = Stroke(width = 1.1.dp.toPx())
@@ -736,7 +743,7 @@ private fun GoldCoin3DCanvas(
                 isAntiAlias = true
                 textAlign = Paint.Align.CENTER
                 textSize = radius * 0.92f
-                color = android.graphics.Color.rgb(60, 37, 5)
+                color = coinInkColor
                 isFakeBoldText = true
                 alpha = if (spec.isFar) 185 else 235
             }

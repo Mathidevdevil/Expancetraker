@@ -134,8 +134,8 @@ export function EditProfileModal({ isOpen, onClose }: EditProfileModalProps) {
           <div
             className={`p-3 rounded-xl text-xs font-semibold flex items-center gap-2 ${
               statusMessage.includes('success')
-                ? 'bg-emerald-500/10 text-emerald-500 border border-emerald-500/20'
-                : 'bg-rose-500/10 text-rose-500 border border-rose-500/20'
+                ? 'bg-income/10 text-income border border-income/20'
+                : 'bg-expense/10 text-expense border border-expense/20'
             }`}
           >
             {statusMessage.includes('success') ? (

@@ -366,6 +366,7 @@ fun AuthScreen(
 ) {
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
+    val swColors = MaterialTheme.spendwiseColors
     val focusManager = LocalFocusManager.current
     val scrollState = rememberScrollState()
 
@@ -462,7 +463,7 @@ fun AuthScreen(
                     )
                     Surface(
                         shape = RoundedCornerShape(8.dp),
-                        color = if (isDark) Color(0x22FFFFFF) else Color(0x0D000000),
+                        color = swColors.inputFill,
                         modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
                     ) {
                         Column(modifier = Modifier.padding(10.dp)) {
@@ -505,7 +506,6 @@ fun AuthScreen(
         )
     }
 
-    // Royal Plum 3D Perspective Login Scene
     Login3DScene(
         scrollModifier = Modifier.verticalScroll(scrollState)
     ) {
@@ -520,7 +520,7 @@ fun AuthScreen(
                             fontWeight = FontWeight.Bold,
                             fontSize = 24.sp
                         ),
-                        color = Color(0xFFFBF5EA),
+                        color = swColors.textPrimary,
                         textAlign = TextAlign.Center
                     )
 
@@ -534,7 +534,7 @@ fun AuthScreen(
                             AuthMode.FORGOT_PASSWORD -> "Enter your email to receive a password reset link."
                         },
                         style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp),
-                        color = Color(0xFFC4B8A4),
+                        color = swColors.textMuted,
                         textAlign = TextAlign.Center
                     )
 
@@ -544,8 +544,8 @@ fun AuthScreen(
                     viewModel.successMessage?.let { success ->
                         Surface(
                             shape = RoundedCornerShape(10.dp),
-                            color = IncomeDark.copy(alpha = 0.14f),
-                            border = androidx.compose.foundation.BorderStroke(1.dp, IncomeDark.copy(alpha = 0.45f)),
+                            color = swColors.income.copy(alpha = 0.14f),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, swColors.income.copy(alpha = 0.45f)),
                             modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp)
                         ) {
                             Row(
@@ -555,14 +555,14 @@ fun AuthScreen(
                                 Icon(
                                     Icons.Default.CheckCircle,
                                     contentDescription = null,
-                                    tint = IncomeDark,
+                                    tint = swColors.income,
                                     modifier = Modifier.size(18.dp)
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
                                     text = success,
                                     style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),
-                                    color = IncomeDark
+                                    color = swColors.income
                                 )
                             }
                         }
@@ -686,9 +686,9 @@ fun AuthScreen(
                                 checked = showPassword,
                                 onCheckedChange = { showPassword = it },
                                 colors = CheckboxDefaults.colors(
-                                    checkedColor = Color(0xFFD4AF6A),
-                                    checkmarkColor = Color(0xFF2A0F1A),
-                                    uncheckedColor = Color(0xFFC4B8A4)
+                                    checkedColor = swColors.primary,
+                                    checkmarkColor = swColors.onPrimary,
+                                    uncheckedColor = swColors.textMuted
                                 )
                             )
                             Spacer(modifier = Modifier.width(4.dp))
@@ -698,7 +698,7 @@ fun AuthScreen(
                                     fontSize = 14.sp,
                                     fontWeight = FontWeight.Medium
                                 ),
-                                color = Color(0xFFC4B8A4)
+                                color = swColors.textMuted
                             )
                         }
                     }
@@ -713,7 +713,7 @@ fun AuthScreen(
                                 fontWeight = FontWeight.SemiBold,
                                 fontSize = 13.sp
                             ),
-                            color = Color(0xFFF1887A),
+                            color = swColors.expense,
                             textAlign = TextAlign.Center,
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -725,8 +725,8 @@ fun AuthScreen(
                     if (viewModel.showEmailConfirmationHelp) {
                         Surface(
                             shape = RoundedCornerShape(12.dp),
-                            color = Color(0xB314060C),
-                            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFD4AF6A).copy(alpha = 0.45f)),
+                            color = swColors.solidSurface,
+                            border = androidx.compose.foundation.BorderStroke(1.dp, swColors.accent.copy(alpha = 0.45f)),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(bottom = 14.dp)
@@ -736,7 +736,7 @@ fun AuthScreen(
                                     Icon(
                                         imageVector = Icons.Default.Info,
                                         contentDescription = null,
-                                        tint = Color(0xFFD4AF6A),
+                                        tint = swColors.accent,
                                         modifier = Modifier.size(18.dp)
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
@@ -745,7 +745,7 @@ fun AuthScreen(
                                         fontFamily = SfPro,
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 13.sp,
-                                        color = Color(0xFFF3DBA0)
+                                        color = swColors.accent
                                     )
                                 }
                                 Spacer(modifier = Modifier.height(6.dp))
@@ -754,14 +754,14 @@ fun AuthScreen(
                                     fontFamily = SfPro,
                                     fontSize = 12.sp,
                                     lineHeight = 16.sp,
-                                    color = Color(0xFFFBF5EA)
+                                    color = swColors.textPrimary
                                 )
                                 Spacer(modifier = Modifier.height(10.dp))
                                 Button(
                                     onClick = { viewModel.continueAsDemo(onAuthSuccess) },
                                     colors = ButtonDefaults.buttonColors(
-                                        containerColor = Color(0xFFD4AF6A).copy(alpha = 0.22f),
-                                        contentColor = Color(0xFFF3DBA0)
+                                        containerColor = swColors.primary.copy(alpha = 0.22f),
+                                        contentColor = swColors.accent
                                     ),
                                     shape = RoundedCornerShape(8.dp),
                                     modifier = Modifier
@@ -779,7 +779,7 @@ fun AuthScreen(
                         }
                     }
 
-                    // Full-width Primary Button: Physical 3D Gold Key (52dp face + 6dp extruded base)
+                    // Full-width Primary Button: Physical 3D Key (52dp face + 6dp extruded base)
                     val primaryInteraction = remember { MutableInteractionSource() }
                     val isPrimaryPressed by primaryInteraction.collectIsPressedAsState()
                     val primaryPressOffset by animateDpAsState(
@@ -787,14 +787,19 @@ fun AuthScreen(
                         animationSpec = spring(stiffness = 700f),
                         label = "GoldKeyPress"
                     )
-                    val goldKeyShape = RoundedCornerShape(10.dp)
+                    val primaryKeyShape = RoundedCornerShape(10.dp)
+                    val keyShadowColor = swColors.background.copy(alpha = if (swColors.isDark) 0.85f else 0.28f)
+                    val keyBaseColor = androidx.compose.ui.graphics.lerp(swColors.primary, Color.Black, 0.32f)
+                    val keyGradTop = androidx.compose.ui.graphics.lerp(swColors.primary, swColors.accent, 0.45f)
+                    val keyGradMid = swColors.primary
+                    val keyGradBot = androidx.compose.ui.graphics.lerp(swColors.primary, Color.Black, 0.14f)
 
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(58.dp)
                     ) {
-                        // 6dp Extruded Darker Gold Base + Soft Floor Shadow
+                        // 6dp Extruded Darker Base + Soft Floor Shadow
                         Box(
                             modifier = Modifier
                                 .align(Alignment.BottomCenter)
@@ -802,42 +807,38 @@ fun AuthScreen(
                                 .height(52.dp)
                                 .shadow(
                                     elevation = 10.dp,
-                                    shape = goldKeyShape,
-                                    spotColor = Color(0xCC060103),
-                                    ambientColor = Color(0x80060103)
+                                    shape = primaryKeyShape,
+                                    spotColor = keyShadowColor,
+                                    ambientColor = keyShadowColor
                                 )
-                                .clip(goldKeyShape)
-                                .background(Color(0xFF8A6420))
+                                .clip(primaryKeyShape)
+                                .background(keyBaseColor)
                         )
 
-                        // Raised Physical Gold Keycap
+                        // Raised Physical Keycap
                         Box(
                             modifier = Modifier
                                 .offset(y = primaryPressOffset)
                                 .fillMaxWidth()
                                 .height(52.dp)
-                                .clip(goldKeyShape)
+                                .clip(primaryKeyShape)
                                 .background(
                                     Brush.verticalGradient(
                                         colors = if (viewModel.isLoading) {
                                             listOf(
-                                                Color(0xFFF3DBA0).copy(alpha = 0.65f),
-                                                Color(0xFFD4AF6A).copy(alpha = 0.65f),
-                                                Color(0xFFB68A3E).copy(alpha = 0.65f)
+                                                keyGradTop.copy(alpha = 0.65f),
+                                                keyGradMid.copy(alpha = 0.65f),
+                                                keyGradBot.copy(alpha = 0.65f)
                                             )
                                         } else {
-                                            listOf(
-                                                Color(0xFFF3DBA0),
-                                                Color(0xFFD4AF6A),
-                                                Color(0xFFB68A3E)
-                                            )
+                                            listOf(keyGradTop, keyGradMid, keyGradBot)
                                         }
                                     )
                                 )
                                 .border(
                                     width = 1.dp,
-                                    color = Color(0xFFF3DBA0).copy(alpha = 0.85f),
-                                    shape = goldKeyShape
+                                    color = swColors.accent.copy(alpha = 0.70f),
+                                    shape = primaryKeyShape
                                 )
                                 .clickable(
                                     interactionSource = primaryInteraction,
@@ -851,7 +852,7 @@ fun AuthScreen(
                                 CircularProgressIndicator(
                                     modifier = Modifier.size(22.dp),
                                     strokeWidth = 2.5.dp,
-                                    color = Color(0xFF2A0F1A)
+                                    color = swColors.onPrimary
                                 )
                             } else {
                                 Text(
@@ -865,7 +866,7 @@ fun AuthScreen(
                                         fontSize = 15.sp,
                                         letterSpacing = 0.6.sp
                                     ),
-                                    color = Color(0xFF2A0F1A)
+                                    color = swColors.onPrimary
                                 )
                             }
                         }
@@ -881,7 +882,7 @@ fun AuthScreen(
                         ) {
                             HorizontalDivider(
                                 modifier = Modifier.weight(1f),
-                                color = Color(0xFFD4AF6A).copy(alpha = 0.25f)
+                                color = swColors.surfaceBorder
                             )
                             Text(
                                 text = "  OR  ",
@@ -889,15 +890,15 @@ fun AuthScreen(
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 12.sp
                                 ),
-                                color = Color(0xFFC4B8A4)
+                                color = swColors.textMuted
                             )
                             HorizontalDivider(
                                 modifier = Modifier.weight(1f),
-                                color = Color(0xFFD4AF6A).copy(alpha = 0.25f)
+                                color = swColors.surfaceBorder
                             )
                         }
 
-                        // Full-width "Continue with Google" Translucent Plum Glass Key with Gold Outline
+                        // Full-width "Continue with Google" Translucent Glass Key with Accent Outline
                         val googleInteraction = remember { MutableInteractionSource() }
                         val isGooglePressed by googleInteraction.collectIsPressedAsState()
                         val googlePressOffset by animateDpAsState(
@@ -918,15 +919,15 @@ fun AuthScreen(
                                     .fillMaxWidth()
                                     .height(52.dp)
                                     .clip(googleShape)
-                                    .background(Color(0xFF100409))
+                                    .background(swColors.background)
                             )
 
                             Surface(
                                 shape = googleShape,
-                                color = Color(0xBF2A0F1A),
+                                color = swColors.solidSurface,
                                 border = androidx.compose.foundation.BorderStroke(
                                     1.5.dp,
-                                    Color(0xFFD4AF6A).copy(alpha = 0.65f)
+                                    swColors.accent.copy(alpha = 0.60f)
                                 ),
                                 modifier = Modifier
                                     .offset(y = googlePressOffset)
@@ -958,7 +959,7 @@ fun AuthScreen(
                                             fontWeight = FontWeight.SemiBold,
                                             fontSize = 15.sp
                                         ),
-                                        color = Color(0xFFFBF5EA)
+                                        color = swColors.textPrimary
                                     )
                                 }
                             }
@@ -977,7 +978,7 @@ fun AuthScreen(
                                     fontWeight = FontWeight.SemiBold,
                                     fontSize = 13.sp
                                 ),
-                                color = Color(0xFFD4AF6A),
+                                color = swColors.accent,
                                 modifier = Modifier
                                     .clickable {
                                         viewModel.authMode = AuthMode.FORGOT_PASSWORD
@@ -995,7 +996,7 @@ fun AuthScreen(
                                 Text(
                                     text = "Don't have an account? ",
                                     style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),
-                                    color = Color(0xFFC4B8A4)
+                                    color = swColors.textMuted
                                 )
                                 Text(
                                     text = "Sign up",
@@ -1003,7 +1004,7 @@ fun AuthScreen(
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 13.sp
                                     ),
-                                    color = Color(0xFFD4AF6A),
+                                    color = swColors.accent,
                                     modifier = Modifier
                                         .clickable {
                                             viewModel.authMode = AuthMode.SIGN_UP
@@ -1022,7 +1023,7 @@ fun AuthScreen(
                                 Text(
                                     text = "Already have an account? ",
                                     style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),
-                                    color = Color(0xFFC4B8A4)
+                                    color = swColors.textMuted
                                 )
                                 Text(
                                     text = "Sign in",
@@ -1030,7 +1031,7 @@ fun AuthScreen(
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 13.sp
                                     ),
-                                    color = Color(0xFFD4AF6A),
+                                    color = swColors.accent,
                                     modifier = Modifier
                                         .clickable {
                                             viewModel.authMode = AuthMode.SIGN_IN
@@ -1049,7 +1050,7 @@ fun AuthScreen(
                                 Text(
                                     text = "Remember your password? ",
                                     style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),
-                                    color = Color(0xFFC4B8A4)
+                                    color = swColors.textMuted
                                 )
                                 Text(
                                     text = "Back to Login",
@@ -1057,7 +1058,7 @@ fun AuthScreen(
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 13.sp
                                     ),
-                                    color = Color(0xFFD4AF6A),
+                                    color = swColors.accent,
                                     modifier = Modifier
                                         .clickable {
                                             viewModel.authMode = AuthMode.SIGN_IN
@@ -1071,14 +1072,14 @@ fun AuthScreen(
 
                     Spacer(modifier = Modifier.height(8.dp))
 
-                    // Demo / Offline Mode Action (discrete test link, WCAG AA on plum glass)
+                    // Demo / Offline Mode Action
                     Text(
                         text = "Continue as Demo (Offline Mode)",
                         style = MaterialTheme.typography.labelMedium.copy(
                             fontWeight = FontWeight.Medium,
                             fontSize = 12.sp
                         ),
-                        color = Color(0xFFC4B8A4),
+                        color = swColors.textMuted,
                         modifier = Modifier
                             .clickable {
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -1091,7 +1092,7 @@ fun AuthScreen(
 
 /**
  * Reusable Spendwise Form Input Field with label above input, 52dp height, 10dp radius,
- * and gold border on focus.
+ * and accent border on focus.
  */
 @Composable
 private fun SpendwiseLabeledField(
@@ -1108,6 +1109,7 @@ private fun SpendwiseLabeledField(
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     keyboardActions: KeyboardActions = KeyboardActions.Default
 ) {
+    val swColors = MaterialTheme.spendwiseColors
     var isFocused by remember { mutableStateOf(false) }
     val fieldShape = RoundedCornerShape(10.dp)
 
@@ -1118,7 +1120,7 @@ private fun SpendwiseLabeledField(
                 fontWeight = FontWeight.SemiBold,
                 fontSize = 14.sp
             ),
-            color = Color(0xFFFBF5EA)
+            color = swColors.textPrimary
         )
 
         Spacer(modifier = Modifier.height(6.dp))
@@ -1130,7 +1132,7 @@ private fun SpendwiseLabeledField(
                     if (isFocused && !isError) {
                         Modifier.border(
                             width = 2.dp,
-                            color = Color(0xFFD4AF6A).copy(alpha = 0.35f),
+                            color = swColors.accent.copy(alpha = 0.35f),
                             shape = RoundedCornerShape(11.dp)
                         )
                     } else {
@@ -1145,7 +1147,7 @@ private fun SpendwiseLabeledField(
                     Text(
                         text = placeholder,
                         style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp),
-                        color = Color(0xFFC4B8A4).copy(alpha = 0.78f)
+                        color = swColors.textMuted.copy(alpha = 0.78f)
                     )
                 },
                 visualTransformation = if (isPassword && !showPassword) PasswordVisualTransformation() else VisualTransformation.None,
@@ -1155,15 +1157,15 @@ private fun SpendwiseLabeledField(
                 keyboardActions = keyboardActions,
                 shape = fieldShape,
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedContainerColor = Color(0xEB14060C),
-                    unfocusedContainerColor = Color(0xEB14060C),
-                    errorContainerColor = Color(0xEB14060C),
-                    focusedBorderColor = Color(0xFFD4AF6A),
-                    unfocusedBorderColor = Color(0xFF8F8272).copy(alpha = 0.55f),
-                    focusedTextColor = Color(0xFFFBF5EA),
-                    unfocusedTextColor = Color(0xFFFBF5EA),
-                    cursorColor = Color(0xFFD4AF6A),
-                    errorBorderColor = Color(0xFFF1887A)
+                    focusedContainerColor = swColors.inputFill,
+                    unfocusedContainerColor = swColors.inputFill,
+                    errorContainerColor = swColors.inputFill,
+                    focusedBorderColor = swColors.accent,
+                    unfocusedBorderColor = swColors.inputBorder,
+                    focusedTextColor = swColors.textPrimary,
+                    unfocusedTextColor = swColors.textPrimary,
+                    cursorColor = swColors.accent,
+                    errorBorderColor = swColors.expense
                 ),
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1171,16 +1173,16 @@ private fun SpendwiseLabeledField(
                     .onFocusChanged { isFocused = it.isFocused }
                     .drawWithContent {
                         drawContent()
-                        // Subtle recessed inset top shadow inside the field
                         val r = 10.dp.toPx()
+                        val insetShadow = swColors.background.copy(alpha = if (swColors.isDark) 0.55f else 0.08f)
                         drawLine(
-                            color = Color(0xAA050103),
+                            color = insetShadow,
                             start = Offset(r, 2.dp.toPx()),
                             end = Offset(size.width - r, 2.dp.toPx()),
                             strokeWidth = 2.5.dp.toPx()
                         )
                         drawRoundRect(
-                            color = Color(0x28050103),
+                            color = insetShadow.copy(alpha = insetShadow.alpha * 0.35f),
                             topLeft = Offset(1.dp.toPx(), 1.dp.toPx()),
                             size = Size(size.width - 2.dp.toPx(), size.height - 2.dp.toPx()),
                             cornerRadius = CornerRadius(r, r),
@@ -1195,7 +1197,7 @@ private fun SpendwiseLabeledField(
             Text(
                 text = errorMessage,
                 style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
-                color = Color(0xFFF1887A)
+                color = swColors.expense
             )
         }
     }

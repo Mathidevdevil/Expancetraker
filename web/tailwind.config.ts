@@ -10,91 +10,80 @@ const config: Config = {
   theme: {
     extend: {
       fontFamily: {
-        sans: ['var(--font-plus-jakarta-sans)', 'var(--font-sf-pro)', '-apple-system', 'BlinkMacSystemFont', 'system-ui', 'sans-serif'],
+        sans: [
+          "var(--font-plus-jakarta-sans)",
+          "var(--font-sf-pro)",
+          "-apple-system",
+          "BlinkMacSystemFont",
+          "system-ui",
+          "sans-serif",
+        ],
       },
       colors: {
-        brand: {
-          plum: {
-            950: '#1A0810',
-            900: '#2A0F1A',
-            800: '#3E1426',
-            700: '#5A1A2E',
-            600: '#7A2A3F',
-            500: '#9C4259',
-            300: '#C98A9A',
-          },
-          taupe: {
-            900: '#3F372E',
-            700: '#6B5F52',
-            500: '#8F8272',
-            300: '#B9AD9A',
-            100: '#DDD3C3',
-          },
-          gold: {
-            300: '#E8CC94',
-            500: '#D4AF6A',
-            700: '#A67C36',
-            text: '#7A5A14',
-          },
-          cream: {
-            50: '#FBF5EA',
-            100: '#F3E6D3',
-            200: '#E9D8BF',
-          },
-          navy: '#1A0810', // mapped to plum-950 for legacy references
-          cardDark: '#2A0F1A', // mapped to plum-900
-        },
-        background: "hsl(var(--background))",
-        foreground: "hsl(var(--foreground))",
+        background: "rgb(var(--c-bg) / <alpha-value>)",
+        foreground: "rgb(var(--c-text-primary) / <alpha-value>)",
         card: {
-          DEFAULT: "hsl(var(--card))",
-          foreground: "hsl(var(--card-foreground))",
+          DEFAULT: "rgb(var(--c-surface-solid) / <alpha-value>)",
+          foreground: "rgb(var(--c-text-primary) / <alpha-value>)",
         },
         popover: {
-          DEFAULT: "hsl(var(--popover))",
-          foreground: "hsl(var(--popover-foreground))",
+          DEFAULT: "rgb(var(--c-surface-solid) / <alpha-value>)",
+          foreground: "rgb(var(--c-text-primary) / <alpha-value>)",
         },
         primary: {
-          DEFAULT: "hsl(var(--primary))",
-          foreground: "hsl(var(--primary-foreground))",
+          DEFAULT: "rgb(var(--c-primary) / <alpha-value>)",
+          foreground: "rgb(var(--c-on-primary) / <alpha-value>)",
         },
         secondary: {
-          DEFAULT: "hsl(var(--secondary))",
-          foreground: "hsl(var(--secondary-foreground))",
+          DEFAULT: "rgb(var(--c-surface-elevated) / <alpha-value>)",
+          foreground: "rgb(var(--c-text-primary) / <alpha-value>)",
         },
         muted: {
-          DEFAULT: "hsl(var(--muted))",
-          foreground: "hsl(var(--muted-foreground))",
+          DEFAULT: "rgb(var(--c-surface-elevated) / <alpha-value>)",
+          foreground: "rgb(var(--c-text-muted) / <alpha-value>)",
         },
         accent: {
-          DEFAULT: "hsl(var(--accent))",
-          foreground: "hsl(var(--accent-foreground))",
+          DEFAULT: "rgb(var(--c-accent) / <alpha-value>)",
+          foreground: "rgb(var(--c-on-primary) / <alpha-value>)",
         },
         destructive: {
-          DEFAULT: "hsl(var(--destructive))",
-          foreground: "hsl(var(--destructive-foreground))",
+          DEFAULT: "rgb(var(--c-expense) / <alpha-value>)",
+          foreground: "rgb(var(--c-on-primary) / <alpha-value>)",
         },
         income: {
-          DEFAULT: "hsl(var(--income))",
+          DEFAULT: "rgb(var(--c-income) / <alpha-value>)",
+        },
+        expense: {
+          DEFAULT: "rgb(var(--c-expense) / <alpha-value>)",
         },
         warning: {
-          DEFAULT: "hsl(var(--warning))",
+          DEFAULT: "rgb(var(--c-warning) / <alpha-value>)",
         },
         travel: {
-          DEFAULT: "hsl(var(--travel))",
+          DEFAULT: "rgb(var(--c-accent) / <alpha-value>)",
         },
         surface: {
-          elevated: "hsl(var(--surface-elevated))",
-          input: "hsl(var(--surface-input))",
+          DEFAULT: "var(--surface-bg)",
+          elevated: "rgb(var(--c-surface-elevated) / <alpha-value>)",
+          input: "var(--input-fill)",
+          border: "var(--surface-border)",
         },
-        border: "hsl(var(--border))",
-        input: "hsl(var(--input))",
-        ring: "hsl(var(--ring))",
+        chart: {
+          1: "rgb(var(--c-chart-1) / <alpha-value>)",
+          2: "rgb(var(--c-chart-2) / <alpha-value>)",
+          3: "rgb(var(--c-chart-3) / <alpha-value>)",
+          4: "rgb(var(--c-chart-4) / <alpha-value>)",
+          5: "rgb(var(--c-chart-5) / <alpha-value>)",
+          6: "rgb(var(--c-chart-6) / <alpha-value>)",
+        },
+        border: "var(--surface-border)",
+        input: "rgb(var(--c-input-border) / 0.55)",
+        ring: "rgb(var(--c-accent) / <alpha-value>)",
       },
       borderRadius: {
-        "3xl": "1.5rem",   /* 24px */
-        "2xl": "1.25rem",  /* 20px */
-        xl: "0.875rem",    /* 14px */
+        "3xl": "1.5rem",
+        "2xl": "1.25rem",
+        xl: "0.875rem",
         lg: "var(--radius)",
         md: "calc(var(--radius) - 4px)",
         sm: "calc(var(--radius) - 8px)",

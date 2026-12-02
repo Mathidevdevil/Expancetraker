@@ -31,29 +31,30 @@ fun GlassDeleteConfirmDialog(
     isDark: Boolean = isSystemInDarkTheme()
 ) {
     val haptic = LocalHapticFeedback.current
+    val colors = MaterialTheme.spendwiseColors
 
     AlertDialog(
         onDismissRequest = onDismiss,
         modifier = Modifier.border(
             width = 1.dp,
-            brush = if (isDark) DarkGlassBorderBrush else LightGlassBorderBrush,
+            brush = colors.glassBorderBrush,
             shape = RoundedCornerShape(26.dp)
         ),
         shape = RoundedCornerShape(26.dp),
-        containerColor = if (isDark) SolidFallbackDark else Color.White,
+        containerColor = colors.solidSurface,
         tonalElevation = 8.dp,
         icon = {
             Surface(
                 shape = CircleShape,
-                color = ExpenseRose.copy(alpha = if (isDark) 0.22f else 0.12f),
-                border = androidx.compose.foundation.BorderStroke(1.5.dp, ExpenseRose.copy(alpha = 0.5f)),
+                color = colors.expense.copy(alpha = if (isDark) 0.22f else 0.12f),
+                border = androidx.compose.foundation.BorderStroke(1.5.dp, colors.expense.copy(alpha = 0.5f)),
                 modifier = Modifier.size(54.dp)
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
                         imageVector = Icons.Default.DeleteOutline,
                         contentDescription = "Delete Icon",
-                        tint = ExpenseRose,
+                        tint = colors.expense,
                         modifier = Modifier.size(26.dp)
                     )
                 }
@@ -64,7 +65,7 @@ fun GlassDeleteConfirmDialog(
                 text = title,
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
-                color = if (isDark) TextPrimaryDark else TextPrimaryLight,
+                color = colors.textPrimary,
                 modifier = Modifier.fillMaxWidth(),
                 textAlign = TextAlign.Center
             )
@@ -73,7 +74,7 @@ fun GlassDeleteConfirmDialog(
             Text(
                 text = message,
                 style = MaterialTheme.typography.bodyMedium,
-                color = if (isDark) TextMutedDark else TextMutedLight,
+                color = colors.textMuted,
                 modifier = Modifier.fillMaxWidth(),
                 textAlign = TextAlign.Center
             )
@@ -85,8 +86,8 @@ fun GlassDeleteConfirmDialog(
                     onConfirm()
                 },
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = ExpenseRose,
-                    contentColor = Color.White
+                    containerColor = colors.expense,
+                    contentColor = colors.onPrimary
                 ),
                 shape = RoundedCornerShape(16.dp),
                 contentPadding = PaddingValues(horizontal = 22.dp, vertical = 12.dp)
@@ -107,10 +108,10 @@ fun GlassDeleteConfirmDialog(
                 shape = RoundedCornerShape(16.dp),
                 border = androidx.compose.foundation.BorderStroke(
                     1.dp,
-                    if (isDark) Color(0x33FFFFFF) else Color(0x260F172A)
+                    colors.surfaceBorder
                 ),
                 colors = ButtonDefaults.outlinedButtonColors(
-                    contentColor = if (isDark) TextPrimaryDark else TextPrimaryLight
+                    contentColor = colors.textPrimary
                 ),
                 contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp)
             ) {

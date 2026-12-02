@@ -104,10 +104,10 @@ export function LoanDetailModal({
               <span
                 className={`px-2.5 py-0.5 rounded-full text-xs font-bold ${
                   summary.isClosed
-                    ? 'bg-emerald-500/15 text-emerald-500'
+                    ? 'bg-income/15 text-income'
                     : summary.isOverdue
-                    ? 'bg-rose-500/15 text-rose-500'
-                    : 'bg-[#D4AF6A]/15 text-[#D4AF6A]'
+                    ? 'bg-expense/15 text-expense'
+                    : 'bg-primary/15 text-accent'
                 }`}
               >
                 {summary.isClosed ? 'Closed' : summary.isOverdue ? 'Overdue' : 'Active'}
@@ -123,7 +123,7 @@ export function LoanDetailModal({
               type="button"
               onClick={onEdit}
               aria-label="Edit loan"
-              className="w-11 h-11 rounded-2xl bg-secondary/60 hover:bg-secondary flex items-center justify-center text-[#D4AF6A]"
+              className="w-11 h-11 rounded-2xl bg-secondary/60 hover:bg-secondary flex items-center justify-center text-accent"
             >
               <Edit3 className="w-4 h-4" />
             </button>
@@ -131,7 +131,7 @@ export function LoanDetailModal({
               type="button"
               onClick={() => setConfirmAction('delete')}
               aria-label="Delete loan"
-              className="w-11 h-11 rounded-2xl bg-rose-500/10 hover:bg-rose-500/20 flex items-center justify-center text-rose-500"
+              className="w-11 h-11 rounded-2xl bg-expense/10 hover:bg-expense/20 flex items-center justify-center text-expense"
             >
               <Trash2 className="w-4 h-4" />
             </button>
@@ -165,7 +165,7 @@ export function LoanDetailModal({
                 strokeDasharray={ringCircumference}
                 strokeDashoffset={ringOffset}
                 strokeLinecap="round"
-                className={`${summary.isClosed ? 'stroke-emerald-500' : 'stroke-[#D4AF6A]'} fill-none`}
+                className={`${summary.isClosed ? 'stroke-income' : 'stroke-primary'} fill-none`}
               />
             </svg>
             <div className="absolute text-center">
@@ -183,7 +183,7 @@ export function LoanDetailModal({
             </div>
             <div>
               <p className="text-[11px] uppercase tracking-wider text-muted-foreground">Monthly EMI</p>
-              <p className="text-lg font-extrabold text-[#D4AF6A] tabular-nums">
+              <p className="text-lg font-extrabold text-accent tabular-nums">
                 {formatInrPaise(summary.effectiveEmiPaise)}
               </p>
             </div>
@@ -195,7 +195,7 @@ export function LoanDetailModal({
             </div>
             <div>
               <p className="text-[11px] uppercase tracking-wider text-muted-foreground">Principal Paid</p>
-              <p className="text-sm font-bold text-emerald-500 tabular-nums">
+              <p className="text-sm font-bold text-income tabular-nums">
                 {formatInrPaise(summary.principalPaidPaise)}
               </p>
             </div>
@@ -207,7 +207,7 @@ export function LoanDetailModal({
             </div>
             <div>
               <p className="text-[11px] uppercase tracking-wider text-muted-foreground">Total Interest</p>
-              <p className="text-sm font-bold text-rose-500 tabular-nums">
+              <p className="text-sm font-bold text-expense tabular-nums">
                 {formatInrPaise(summary.totalInterestPayablePaise)}
               </p>
             </div>
@@ -232,7 +232,7 @@ export function LoanDetailModal({
                   setIsMarkingEmi(false);
                 }
               }}
-              className="px-5 py-2.5 rounded-2xl bg-[#D4AF6A] hover:opacity-95 text-[#2A0F1A] text-sm font-bold min-h-[44px] disabled:opacity-50"
+              className="px-5 py-2.5 rounded-2xl bg-primary hover:opacity-95 text-primary-foreground text-sm font-bold min-h-[44px] disabled:opacity-50"
             >
               {isMarkingEmi ? 'Recording...' : `Mark EMI Paid (${formatInrPaise(summary.nextDueAmountPaise || summary.effectiveEmiPaise)})`}
             </button>
@@ -241,7 +241,7 @@ export function LoanDetailModal({
               onClick={() => setShowPartPayBox((prev) => !prev)}
               className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-2xl bg-secondary hover:bg-secondary/80 text-foreground text-sm font-semibold min-h-[44px]"
             >
-              <ArrowDownCircle className="w-4 h-4 text-[#D4AF6A]" />
+              <ArrowDownCircle className="w-4 h-4 text-accent" />
               Add Part-payment
             </button>
             <button
@@ -256,7 +256,7 @@ export function LoanDetailModal({
 
         {/* Part-Payment Box */}
         {showPartPayBox && !summary.isClosed && (
-          <div className="p-5 rounded-2xl bg-secondary/40 border border-[#D4AF6A]/40 space-y-4">
+          <div className="p-5 rounded-2xl bg-secondary/40 border border-accent/40 space-y-4">
             <h3 className="text-sm font-bold text-foreground">Record Part-Payment</h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
@@ -297,7 +297,7 @@ export function LoanDetailModal({
                   onClick={() => setPpMode(m.id)}
                   className={`px-4 py-2 rounded-xl text-xs font-semibold border min-h-[40px] ${
                     ppMode === m.id
-                      ? 'bg-[#D4AF6A] text-[#2A0F1A] border-[#D4AF6A]'
+                      ? 'bg-primary text-primary-foreground border-primary'
                       : 'bg-card text-foreground border-border'
                   }`}
                 >
@@ -306,8 +306,8 @@ export function LoanDetailModal({
               ))}
             </div>
             {ppPreview && (
-              <div className="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/25 text-xs space-y-1">
-                <p className="font-bold text-emerald-500">
+              <div className="p-3.5 rounded-xl bg-income/10 border border-income/25 text-xs space-y-1">
+                <p className="font-bold text-income">
                   Interest Saved: {formatInrPaise(ppPreview.interestSavedPaise)}
                 </p>
                 <p className="text-foreground">
@@ -335,7 +335,7 @@ export function LoanDetailModal({
                   setShowPartPayBox(false);
                   setPpAmount('');
                 }}
-                className="px-4 py-2 rounded-xl bg-[#D4AF6A] text-[#2A0F1A] text-xs font-bold disabled:opacity-50"
+                className="px-4 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-bold disabled:opacity-50"
               >
                 Confirm Part-payment
               </button>
@@ -345,9 +345,9 @@ export function LoanDetailModal({
 
         {/* Confirmation Dialogs */}
         {confirmAction === 'delete' && (
-          <div className="p-4 rounded-2xl bg-rose-500/10 border border-rose-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="p-4 rounded-2xl bg-expense/10 border border-expense/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-center gap-2.5 text-sm text-foreground">
-              <ShieldAlert className="w-5 h-5 text-rose-500 shrink-0" />
+              <ShieldAlert className="w-5 h-5 text-expense shrink-0" />
               <span>Delete &quot;{loan.name}&quot;? Past linked transactions remain in your ledger.</span>
             </div>
             <div className="flex gap-2 shrink-0">
@@ -361,7 +361,7 @@ export function LoanDetailModal({
               <button
                 type="button"
                 onClick={onDelete}
-                className="px-3.5 py-2 rounded-xl bg-rose-600 text-white text-xs font-bold"
+                className="px-3.5 py-2 rounded-xl bg-expense text-on-primary text-xs font-bold"
               >
                 Confirm Delete
               </button>
@@ -370,7 +370,7 @@ export function LoanDetailModal({
         )}
 
         {confirmAction === 'foreclose' && (
-          <div className="p-4 rounded-2xl bg-[#D4AF6A]/10 border border-[#D4AF6A]/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="p-4 rounded-2xl bg-primary/10 border border-accent/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <span className="text-sm text-foreground">
               Foreclose now with final payment of{' '}
               <strong>{formatInrPaise(summary.outstandingPaise)}</strong>?
@@ -389,7 +389,7 @@ export function LoanDetailModal({
                   await onForeclose(summary.outstandingPaise, todayIso);
                   setConfirmAction(null);
                 }}
-                className="px-3.5 py-2 rounded-xl bg-[#D4AF6A] text-[#2A0F1A] text-xs font-bold"
+                className="px-3.5 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-bold"
               >
                 Confirm Foreclose
               </button>
@@ -407,7 +407,7 @@ export function LoanDetailModal({
               <svg viewBox="0 0 300 100" className="w-full h-24 overflow-visible">
                 <polyline
                   fill="none"
-                  stroke="#D4AF6A"
+                  stroke="rgb(var(--c-primary))"
                   strokeWidth="2.5"
                   points={`0,10 ${chartPoints}`}
                 />
@@ -419,19 +419,19 @@ export function LoanDetailModal({
               </p>
               <div className="h-3.5 w-full rounded-full overflow-hidden flex bg-secondary">
                 <div
-                  className="bg-emerald-500 h-full"
+                  className="bg-income h-full"
                   style={{ width: `${principalRatioPct}%` }}
                 />
                 <div
-                  className="bg-rose-500 h-full"
+                  className="bg-expense h-full"
                   style={{ width: `${100 - principalRatioPct}%` }}
                 />
               </div>
               <div className="flex justify-between text-xs">
-                <span className="text-emerald-500 font-semibold">
+                <span className="text-income font-semibold">
                   Principal ({principalRatioPct}%): {formatInrPaise(loan.principal_paise)}
                 </span>
-                <span className="text-rose-500 font-semibold">
+                <span className="text-expense font-semibold">
                   Interest ({100 - principalRatioPct}%): {formatInrPaise(summary.totalInterestPayablePaise)}
                 </span>
               </div>
@@ -460,7 +460,7 @@ export function LoanDetailModal({
                     <p className="text-muted-foreground">{formatLoanDate(p.date)}</p>
                   </div>
                   <div className="flex items-center gap-3">
-                    <span className="font-bold text-emerald-500 tabular-nums">
+                    <span className="font-bold text-income tabular-nums">
                       {formatInrPaise(p.amount_paise)}
                     </span>
                     <button
@@ -489,7 +489,7 @@ export function LoanDetailModal({
               <button
                 type="button"
                 onClick={() => setShowAllRows((prev) => !prev)}
-                className="text-xs font-bold text-[#D4AF6A] hover:underline"
+                className="text-xs font-bold text-accent hover:underline"
               >
                 {showAllRows ? 'Show compact window' : `Show all ${summary.schedule.length}`}
               </button>
@@ -514,20 +514,20 @@ export function LoanDetailModal({
                     key={row.installmentNumber}
                     className={
                       row.isNextDue
-                        ? 'bg-[#D4AF6A]/15 font-semibold'
+                        ? 'bg-primary/15 font-semibold'
                         : row.isPaid
-                        ? 'bg-emerald-500/5 text-muted-foreground'
+                        ? 'bg-income/5 text-muted-foreground'
                         : ''
                     }
                   >
                     <td className="px-3 py-2 flex items-center gap-1">
-                      {row.isPaid && <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />}
+                      {row.isPaid && <CheckCircle2 className="w-3.5 h-3.5 text-income" />}
                       {row.installmentNumber}
                     </td>
                     <td className="px-3 py-2 whitespace-nowrap">{row.formattedDueDate}</td>
                     <td className="px-3 py-2 text-right">{formatInrPaise(row.openingBalancePaise)}</td>
-                    <td className="px-3 py-2 text-right text-rose-500">{formatInrPaise(row.interestPaise)}</td>
-                    <td className="px-3 py-2 text-right text-emerald-500">{formatInrPaise(row.principalPaise)}</td>
+                    <td className="px-3 py-2 text-right text-expense">{formatInrPaise(row.interestPaise)}</td>
+                    <td className="px-3 py-2 text-right text-income">{formatInrPaise(row.principalPaise)}</td>
                     <td className="px-3 py-2 text-right font-bold">{formatInrPaise(row.emiPaise)}</td>
                     <td className="px-3 py-2 text-right">{formatInrPaise(row.closingBalancePaise)}</td>
                   </tr>

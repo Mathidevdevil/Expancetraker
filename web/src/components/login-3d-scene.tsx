@@ -104,7 +104,6 @@ function GoldCoin3D({ coin, reduceMotion }: { coin: CoinConfig; reduceMotion: bo
           transform: reduceMotion ? coin.staticTransform : undefined,
         }}
       >
-        {/* Extruded metallic coin edge layers */}
         {Array.from({ length: edgeLayers }).map((_, idx) => {
           const zOffset = -((idx + 1) * (edgeThickness / edgeLayers));
           return (
@@ -115,51 +114,46 @@ function GoldCoin3D({ coin, reduceMotion }: { coin: CoinConfig; reduceMotion: bo
                 transform: `translateZ(${zOffset.toFixed(2)}px)`,
                 background:
                   idx === 0
-                    ? 'linear-gradient(145deg, #D4AF6A 0%, #8A6420 100%)'
-                    : 'linear-gradient(145deg, #9F7427 0%, #5E4110 100%)',
+                    ? 'linear-gradient(145deg, rgb(var(--c-primary)) 0%, rgb(var(--c-logo-start)) 100%)'
+                    : 'linear-gradient(145deg, rgb(var(--c-accent) / 0.7) 0%, rgb(var(--c-logo-end)) 100%)',
                 boxShadow:
                   idx === edgeLayers - 1
-                    ? '0 14px 26px rgba(10, 3, 6, 0.65)'
+                    ? '0 14px 26px rgb(var(--c-bg) / 0.65)'
                     : undefined,
               }}
             />
           );
         })}
 
-        {/* Back face */}
         <div
-          className="absolute inset-0 rounded-full border border-[#8A6420]"
+          className="absolute inset-0 rounded-full border border-accent/60"
           style={{
             transform: `translateZ(${-edgeThickness}px) rotateY(180deg)`,
-            background: 'radial-gradient(circle at 35% 35%, #D4AF6A 0%, #7C5818 100%)',
+            background: 'radial-gradient(circle at 35% 35%, rgb(var(--c-primary)) 0%, rgb(var(--c-logo-end)) 100%)',
           }}
         />
 
-        {/* Front face with radial highlight, rim ring, and ₹ symbol */}
         <div
-          className="absolute inset-0 rounded-full flex items-center justify-center border border-[#F3DBA0]/85"
+          className="absolute inset-0 rounded-full flex items-center justify-center border border-accent/80"
           style={{
             background:
-              'radial-gradient(circle at 30% 26%, #F3DBA0 0%, #D4AF6A 48%, #8A6420 100%)',
+              'radial-gradient(circle at 30% 26%, rgb(var(--c-accent)) 0%, rgb(var(--c-primary)) 65%, rgb(var(--c-logo-start)) 100%)',
             boxShadow:
-              'inset 0 2px 4px rgba(255, 248, 224, 0.7), inset 0 -3px 6px rgba(74, 48, 8, 0.65)',
+              'inset 0 2px 4px rgb(var(--c-on-primary) / 0.15), inset 0 -3px 6px rgb(var(--c-bg) / 0.45)',
           }}
         >
-          {/* Inner recessed rim ring */}
           <div
-            className="rounded-full flex items-center justify-center border border-[#8A6420]/55"
+            className="rounded-full flex items-center justify-center border border-on-primary/35"
             style={{
               width: coin.size * 0.78,
               height: coin.size * 0.78,
-              boxShadow:
-                'inset 0 1px 3px rgba(74, 48, 8, 0.45), 0 1px 0 rgba(243, 219, 160, 0.6)',
+              boxShadow: 'inset 0 1px 3px rgb(var(--c-bg) / 0.35)',
             }}
           >
             <span
-              className="font-extrabold leading-none text-[#3C2505]"
+              className="font-extrabold leading-none text-primary-foreground"
               style={{
                 fontSize,
-                textShadow: '0 1px 0 rgba(243, 219, 160, 0.75)',
               }}
             >
               ₹
@@ -176,10 +170,10 @@ export function SpendwiseSLogo3D() {
     <div
       className="w-14 h-14 rounded-[16px] flex items-center justify-center relative"
       style={{
-        background: 'linear-gradient(145deg, #5A1A2E 0%, #2A0F1A 65%, #1A0810 100%)',
-        border: '1.5px solid rgba(212, 175, 106, 0.85)',
+        background: 'linear-gradient(145deg, rgb(var(--c-logo-start)) 0%, rgb(var(--c-logo-end)) 100%)',
+        border: '1.5px solid rgb(var(--c-accent) / 0.75)',
         boxShadow:
-          '0 18px 34px -6px rgba(10, 3, 6, 0.88), 0 0 22px rgba(212, 175, 106, 0.28), inset 0 1px 2px rgba(243, 219, 160, 0.4)',
+          '0 18px 34px -6px rgb(var(--c-bg) / 0.75), 0 0 22px rgb(var(--c-primary) / 0.3)',
       }}
     >
       <svg
@@ -190,16 +184,9 @@ export function SpendwiseSLogo3D() {
         xmlns="http://www.w3.org/2000/svg"
         aria-hidden="true"
       >
-        <defs>
-          <linearGradient id="spendwise-s-gold" x1="4" y1="3" x2="26" y2="31" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="#F3DBA0" />
-            <stop offset="50%" stopColor="#D4AF6A" />
-            <stop offset="100%" stopColor="#8A6420" />
-          </linearGradient>
-        </defs>
         <path
           d="M22.2 9.4C21.3 6.8 18.6 5.2 15.1 5.2C10.9 5.2 7.8 7.5 7.8 10.9C7.8 14.3 10.6 15.9 15.2 16.9C19.9 17.9 23.2 19.6 23.2 23.6C23.2 27.6 19.6 30.2 14.6 30.2C10.2 30.2 6.8 28.1 5.8 24.7"
-          stroke="url(#spendwise-s-gold)"
+          stroke="rgb(var(--c-logo-ink))"
           strokeWidth="4.2"
           strokeLinecap="round"
         />
@@ -222,7 +209,6 @@ export function Login3DScene({ children }: Login3DSceneProps) {
   const [isTabHidden, setIsTabHidden] = useState(false);
   const [reduceMotion, setReduceMotion] = useState(false);
 
-  // Respect prefers-reduced-motion & pause when tab is hidden
   useEffect(() => {
     if (typeof window === 'undefined') return;
 
@@ -249,7 +235,6 @@ export function Login3DScene({ children }: Login3DSceneProps) {
     };
   }, []);
 
-  // Pointer parallax tilt smoothed with a spring-like loop (max +-8 deg around resting angle)
   useEffect(() => {
     if (reduceMotion || isTabHidden) return;
 
@@ -288,13 +273,12 @@ export function Login3DScene({ children }: Login3DSceneProps) {
     const rect = containerRef.current?.getBoundingClientRect();
     if (!rect || rect.width === 0 || rect.height === 0) return;
 
-    const nx = (e.clientX - rect.left) / rect.width - 0.5; // -0.5 .. 0.5
+    const nx = (e.clientX - rect.left) / rect.width - 0.5;
     const ny = (e.clientY - rect.top) / rect.height - 0.5;
 
-    // Max +/-8 degrees around resting -11deg Y and 5deg X
     targetTiltRef.current = {
-      rx: 5 + -ny * 16, // range [-3, +13] -> +/-8 deg
-      ry: -11 + nx * 16, // range [-19, -3] -> +/-8 deg
+      rx: 5 + -ny * 16,
+      ry: -11 + nx * 16,
     };
   };
 
@@ -307,39 +291,36 @@ export function Login3DScene({ children }: Login3DSceneProps) {
       ref={containerRef}
       onPointerMove={handlePointerMove}
       onPointerLeave={handlePointerLeave}
-      className={`relative min-h-screen w-full overflow-hidden flex items-center justify-center px-4 py-16 sm:p-8 text-[#FBF5EA] ${
+      className={`relative min-h-screen w-full overflow-hidden flex items-center justify-center px-4 py-16 sm:p-8 text-foreground ${
         isTabHidden ? 'login-3d-paused' : ''
       }`}
       style={{
-        background: 'linear-gradient(160deg, #2A0F1A 0%, #1A0810 52%, #11050A 100%)',
+        background: 'linear-gradient(160deg, rgb(var(--c-bg-end)) 0%, rgb(var(--c-bg)) 100%)',
       }}
     >
-      {/* Decorative Ambient Background Glows & S-Curve (Hidden from screen readers) */}
+      {/* Decorative Ambient Background Glows & S-Curve */}
       <div aria-hidden="true" className="pointer-events-none fixed inset-0 overflow-hidden">
-        {/* Soft Plum Glow Top-Left */}
         <div
           className="absolute -top-32 -left-32 w-[480px] h-[480px] rounded-full opacity-75"
           style={{
-            background: 'radial-gradient(circle, rgba(90, 26, 46, 0.72) 0%, rgba(90, 26, 46, 0) 70%)',
+            background: 'radial-gradient(circle, rgb(var(--c-bg-glow) / var(--glow-opacity)) 0%, rgb(var(--c-bg-glow) / 0) 70%)',
           }}
         />
-        {/* Faint Gold Glow Bottom-Right */}
         <div
           className="absolute -bottom-36 -right-28 w-[460px] h-[460px] rounded-full opacity-50"
           style={{
-            background: 'radial-gradient(circle, rgba(212, 175, 106, 0.24) 0%, rgba(212, 175, 106, 0) 70%)',
+            background: 'radial-gradient(circle, rgb(var(--c-accent) / 0.24) 0%, rgb(var(--c-accent) / 0) 70%)',
           }}
         />
-        {/* Subtle Blurred S-Shaped Curve */}
         <svg
-          className="absolute inset-0 w-full h-full opacity-[0.08] blur-[22px]"
+          className="absolute inset-0 w-full h-full opacity-[0.09] blur-[22px]"
           viewBox="0 0 1200 800"
           preserveAspectRatio="none"
           fill="none"
         >
           <path
             d="M 880 80 C 620 40, 420 180, 470 300 C 520 420, 740 410, 760 540 C 780 680, 560 760, 280 710"
-            stroke="#D4AF6A"
+            stroke="rgb(var(--c-primary))"
             strokeWidth="76"
             strokeLinecap="round"
           />
@@ -353,16 +334,14 @@ export function Login3DScene({ children }: Login3DSceneProps) {
           perspective: '1400px',
         }}
       >
-        {/* Floor Shadow beneath the 3D Card Slab */}
         <div
           aria-hidden="true"
           className="pointer-events-none absolute -bottom-10 left-1/2 -translate-x-1/2 w-[90%] h-14 rounded-full blur-2xl opacity-75"
           style={{
-            background: 'radial-gradient(ellipse at center, rgba(5, 1, 3, 0.92) 0%, rgba(16, 4, 9, 0.45) 55%, transparent 78%)',
+            background: 'radial-gradient(ellipse at center, rgb(var(--c-bg) / 0.85) 0%, transparent 78%)',
           }}
         />
 
-        {/* Tilted 3D Card + Depth Slab + Coins */}
         <div
           className="relative w-full"
           style={{
@@ -370,17 +349,14 @@ export function Login3DScene({ children }: Login3DSceneProps) {
             transform: `rotateX(${tilt.rx.toFixed(2)}deg) rotateY(${tilt.ry.toFixed(2)}deg)`,
           }}
         >
-          {/* 5 Scattered 3D ₹ Gold Coins (outside the form fields) */}
           {COINS.map((coin) => (
             <GoldCoin3D key={coin.id} coin={coin} reduceMotion={reduceMotion} />
           ))}
 
-          {/* 16 Extruded Slab Depth Layers behind Front Face (First 2 Gold, Rest Dark Plum) */}
           {Array.from({ length: SLAB_LAYERS }).map((_, idx) => {
             const layerIndex = idx + 1;
             const zDepth = -(layerIndex * 1.5);
-            const isGoldEdge = layerIndex <= 2;
-            const darknessMix = (layerIndex - 2) / (SLAB_LAYERS - 2);
+            const isAccentEdge = layerIndex <= 2;
             return (
               <div
                 key={layerIndex}
@@ -388,20 +364,17 @@ export function Login3DScene({ children }: Login3DSceneProps) {
                 className="pointer-events-none absolute inset-0 rounded-[16px]"
                 style={{
                   transform: `translateZ(${zDepth.toFixed(1)}px)`,
-                  background: isGoldEdge
-                    ? layerIndex === 1
-                      ? 'linear-gradient(145deg, #F3DBA0 0%, #D4AF6A 60%, #8A6420 100%)'
-                      : 'linear-gradient(145deg, #C79B4C 0%, #8A6420 100%)'
-                    : `linear-gradient(145deg, rgba(${Math.round(46 - darknessMix * 28)}, ${Math.round(
-                        16 - darknessMix * 11
-                      )}, ${Math.round(29 - darknessMix * 19)}, 0.99) 0%, #0E0308 100%)`,
-                  border: isGoldEdge ? '1px solid rgba(243, 219, 160, 0.5)' : '1px solid rgba(26, 8, 16, 0.95)',
+                  background: isAccentEdge
+                    ? 'linear-gradient(145deg, rgb(var(--c-accent) / 0.85) 0%, rgb(var(--c-primary) / 0.9) 100%)'
+                    : 'linear-gradient(145deg, rgb(var(--c-surface-solid)) 0%, rgb(var(--c-bg)) 100%)',
+                  border: isAccentEdge
+                    ? '1px solid rgb(var(--c-accent) / 0.5)'
+                    : '1px solid var(--surface-border)',
                 }}
               />
             );
           })}
 
-          {/* Floating Spendwise "S" Logo lifted 56px toward viewer, half outside top edge */}
           <div
             className="absolute left-1/2 -top-7 z-30 pointer-events-none"
             style={{
@@ -412,25 +385,24 @@ export function Login3DScene({ children }: Login3DSceneProps) {
             <SpendwiseSLogo3D />
           </div>
 
-          {/* Front Face: Plum Glass Gradient, Top-Left Specular Sheen, 1.5px Gold Border, Inner Glow */}
+          {/* Front Face using Theme Roles */}
           <div
-            className="relative z-10 w-full rounded-[16px] pt-11 pb-8 px-6 sm:pt-12 sm:pb-10 sm:px-10 text-[#FBF5EA]"
+            className="relative z-10 w-full rounded-[16px] pt-11 pb-8 px-6 sm:pt-12 sm:pb-10 sm:px-10 text-foreground"
             style={{
               background:
-                'linear-gradient(145deg, rgba(90, 26, 46, 0.78) 0%, rgba(42, 15, 26, 0.90) 52%, rgba(26, 8, 16, 0.95) 100%)',
-              border: '1.5px solid rgba(212, 175, 106, 0.72)',
+                'linear-gradient(145deg, rgb(var(--c-surface-solid) / 0.92) 0%, rgb(var(--c-bg) / 0.94) 100%)',
+              border: '1.5px solid var(--surface-border)',
               boxShadow:
-                'inset 1px 1px 0 rgba(243, 219, 160, 0.35), inset 0 0 28px rgba(212, 175, 106, 0.14), 0 24px 48px -12px rgba(8, 2, 5, 0.75)',
+                'inset 1px 1px 0 rgb(var(--c-accent) / 0.25), 0 24px 48px -12px rgb(var(--c-bg) / 0.65)',
               transform: 'translateZ(0px)',
             }}
           >
-            {/* Pre-blurred Top-Left Specular Sheen */}
             <div
               aria-hidden="true"
               className="pointer-events-none absolute inset-0 rounded-[16px]"
               style={{
                 background:
-                  'radial-gradient(ellipse 70% 45% at 14% 8%, rgba(243, 219, 160, 0.16) 0%, rgba(243, 219, 160, 0) 70%)',
+                  'radial-gradient(ellipse 70% 45% at 14% 8%, rgb(var(--c-accent) / 0.14) 0%, rgb(var(--c-accent) / 0) 70%)',
               }}
             />
 

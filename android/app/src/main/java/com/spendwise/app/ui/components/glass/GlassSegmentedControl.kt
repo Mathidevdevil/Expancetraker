@@ -38,11 +38,12 @@ fun GlassSegmentedControl(
     isDark: Boolean = isSystemInDarkTheme()
 ) {
     val haptic = LocalHapticFeedback.current
-    val trackFill = if (isDark) Color(0x14FFFFFF) else Color(0x73FFFFFF)
-    val trackBorder = if (isDark) DarkGlassBorderBrush else LightGlassBorderBrush
+    val colors = MaterialTheme.spendwiseColors
+    val trackFill = colors.surface
+    val trackBorder = colors.glassBorderBrush
 
-    val lensFill = if (isDark) AppleIndigoLight else AppleIndigo
-    val lensBorder = if (isDark) DarkGlassLensBorderBrush else LightGlassLensBorderBrush
+    val lensFill = colors.primary
+    val lensBorder = colors.glassLensBorderBrush
 
     Box(
         modifier = modifier
@@ -72,7 +73,7 @@ fun GlassSegmentedControl(
                                     .shadow(
                                         elevation = 6.dp,
                                         shape = RoundedCornerShape(12.dp),
-                                        spotColor = AppleIndigo.copy(alpha = 0.35f),
+                                        spotColor = colors.primary.copy(alpha = 0.35f),
                                         ambientColor = Color.Transparent,
                                         clip = false
                                     )
@@ -94,7 +95,7 @@ fun GlassSegmentedControl(
                         text = title,
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                        color = if (isSelected) Color.White else if (isDark) Color(0xFFCBD5E1) else Color(0xFF334155),
+                        color = if (isSelected) colors.onPrimary else colors.textMuted,
                         fontSize = 13.sp
                     )
                 }

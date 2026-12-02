@@ -250,16 +250,16 @@ export function ExportModal({ isOpen, onClose, transactionsToFilter }: ExportMod
               onClick={() => setSelectedFormat('excel')}
               className={`p-3.5 rounded-2xl border text-left flex items-center gap-3 transition-all ${
                 selectedFormat === 'excel'
-                  ? 'border-emerald-500 bg-emerald-500/10 ring-1 ring-emerald-500'
+                  ? 'border-income bg-income/10 ring-1 ring-income'
                   : 'border-border bg-card hover:bg-secondary/50'
               }`}
             >
-              <div className="w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-sm">
+              <div className="w-9 h-9 rounded-xl bg-income text-on-primary flex items-center justify-center shrink-0 shadow-sm">
                 <FileSpreadsheet className="w-5 h-5" />
               </div>
               <div>
                 <p className="text-xs font-bold text-foreground">Excel Sheet</p>
-                <p className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">.xls (Formatted)</p>
+                <p className="text-[11px] font-semibold text-income">.xls (Formatted)</p>
               </div>
             </button>
 
@@ -287,26 +287,26 @@ export function ExportModal({ isOpen, onClose, transactionsToFilter }: ExportMod
         <div className="p-4 rounded-2xl bg-secondary/50 border border-border space-y-2">
           <div className="flex items-center justify-between text-xs font-bold">
             <span className="text-foreground">{reportTitle}</span>
-            <span className={summary.count > 0 ? 'text-emerald-500' : 'text-rose-500'}>
+            <span className={summary.count > 0 ? 'text-income' : 'text-expense'}>
               {summary.count} {summary.count === 1 ? 'transaction' : 'transactions'}
             </span>
           </div>
           <div className="grid grid-cols-3 gap-2 pt-1 border-t border-border/50 text-[11px]">
             <div>
               <span className="text-muted-foreground block">Inflow</span>
-              <span className="font-bold text-emerald-500">
+              <span className="font-bold text-income">
                 +{formatCurrency(summary.income, currency.symbol, false)}
               </span>
             </div>
             <div>
               <span className="text-muted-foreground block">Outflow</span>
-              <span className="font-bold text-rose-500">
+              <span className="font-bold text-expense">
                 -{formatCurrency(summary.expense, currency.symbol, false)}
               </span>
             </div>
             <div>
               <span className="text-muted-foreground block">Net Balance</span>
-              <span className={`font-bold ${summary.net >= 0 ? 'text-emerald-500' : 'text-rose-500'}`}>
+              <span className={`font-bold ${summary.net >= 0 ? 'text-income' : 'text-expense'}`}>
                 {summary.net >= 0 ? '+' : ''}{formatCurrency(summary.net, currency.symbol, false)}
               </span>
             </div>
@@ -317,10 +317,10 @@ export function ExportModal({ isOpen, onClose, transactionsToFilter }: ExportMod
         <button
           type="button"
           onClick={handleDownload}
-          className={`w-full py-3.5 rounded-2xl text-xs font-bold text-white flex items-center justify-center gap-2 shadow-lg transition-transform active:scale-[0.98] ${
+          className={`w-full py-3.5 rounded-2xl text-xs font-bold flex items-center justify-center gap-2 shadow-lg transition-transform active:scale-[0.98] ${
             selectedFormat === 'excel'
-              ? 'bg-emerald-600 hover:bg-emerald-700 shadow-emerald-500/20'
-              : 'bg-primary hover:bg-primary/90 shadow-primary/20'
+              ? 'bg-income text-on-primary hover:opacity-90'
+              : 'bg-primary text-primary-foreground hover:opacity-90'
           }`}
         >
           <Download className="w-4 h-4" />

@@ -90,6 +90,7 @@ fun CategoriesScreen(
         categories.filter { it.type == selectedTab }
     }
 
+    val swColors = MaterialTheme.spendwiseColors
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -109,13 +110,13 @@ fun CategoriesScreen(
                     text = "Categories",
                     style = MaterialTheme.typography.headlineMedium,
                     fontWeight = FontWeight.ExtraBold,
-                    color = if (isDark) TextPrimaryDark else TextPrimaryLight
+                    color = swColors.textPrimary
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     text = "Manage tags, icons, and colors",
                     style = MaterialTheme.typography.bodySmall,
-                    color = if (isDark) TextMutedDark else TextMutedLight
+                    color = swColors.textMuted
                 )
             }
             Spacer(modifier = Modifier.width(12.dp))
@@ -126,7 +127,7 @@ fun CategoriesScreen(
                         Icons.Default.Add,
                         contentDescription = null,
                         modifier = Modifier.size(16.dp),
-                        tint = if (isDark) AppleIndigoLight else AppleIndigo
+                        tint = swColors.accent
                     )
                 },
                 isDark = isDark,
@@ -180,12 +181,12 @@ fun CategoriesScreen(
                                 text = cat.name,
                                 style = MaterialTheme.typography.bodyLarge,
                                 fontWeight = FontWeight.SemiBold,
-                                color = if (isDark) TextPrimaryDark else TextPrimaryLight
+                                color = swColors.textPrimary
                             )
                             Text(
                                 text = if (cat.isDefault) "Default System Category" else "Custom Category",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = if (isDark) TextMutedDark else TextMutedLight
+                                color = swColors.textMuted
                             )
                         }
 
@@ -200,7 +201,7 @@ fun CategoriesScreen(
                                 Icon(
                                     Icons.Default.DeleteOutline,
                                     contentDescription = "Delete",
-                                    tint = if (isDark) Color(0xFFCBD5E1) else Color(0xFF64748B),
+                                    tint = swColors.textMuted,
                                     modifier = Modifier.size(19.dp)
                                 )
                             }
@@ -248,36 +249,37 @@ fun AddCategoryDialog(
     onDismiss: () -> Unit,
     onSave: (name: String, icon: String, color: String) -> Unit
 ) {
+    val swColors = MaterialTheme.spendwiseColors
     var name by remember { mutableStateOf("") }
     var selectedIcon by remember { mutableStateOf("Tag") }
-    var selectedColor by remember { mutableStateOf("#5B4BE8") }
+    var selectedColor by remember { mutableStateOf(DEFAULT_CATEGORY_COLOR_HEX) }
 
     val icons = listOf("Tag", "Utensils", "ShoppingCart", "Car", "Film", "Home", "HeartPulse", "GraduationCap", "Gift", "Plane")
-    val colors = listOf("#5B4BE8", "#10B981", "#F43F5E", "#F59E0B", "#06B6D4", "#8B5CF6", "#EC4899", "#3B82F6")
+    val colors = CATEGORY_SWATCH_HEXES
 
     val fieldColors = OutlinedTextFieldDefaults.colors(
-        focusedContainerColor = if (isDark) Color(0x1AFFFFFF) else Color(0x73FFFFFF),
-        unfocusedContainerColor = if (isDark) Color(0x0FFFFFFF) else Color(0x52FFFFFF),
-        focusedBorderColor = if (isDark) AppleIndigoLight else AppleIndigo,
-        unfocusedBorderColor = if (isDark) Color(0x1FFFFFFF) else Color(0x1F0F172A),
-        focusedTextColor = if (isDark) TextPrimaryDark else TextPrimaryLight,
-        unfocusedTextColor = if (isDark) TextPrimaryDark else TextPrimaryLight
+        focusedContainerColor = swColors.inputFill,
+        unfocusedContainerColor = swColors.inputFill,
+        focusedBorderColor = swColors.accent,
+        unfocusedBorderColor = swColors.inputBorder,
+        focusedTextColor = swColors.textPrimary,
+        unfocusedTextColor = swColors.textPrimary
     )
 
     AlertDialog(
         onDismissRequest = onDismiss,
         modifier = Modifier.border(
             1.dp,
-            if (isDark) DarkGlassBorderBrush else LightGlassBorderBrush,
+            swColors.glassBorderBrush,
             RoundedCornerShape(26.dp)
         ),
         shape = RoundedCornerShape(26.dp),
-        containerColor = if (isDark) SolidFallbackDark else SolidFallbackLight,
+        containerColor = swColors.solidSurface,
         title = {
             Text(
                 "New ${type.capitalize()} Category",
                 fontWeight = FontWeight.Bold,
-                color = if (isDark) TextPrimaryDark else TextPrimaryLight
+                color = swColors.textPrimary
             )
         },
         text = {
@@ -300,17 +302,17 @@ fun AddCategoryDialog(
                     "Select Icon",
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.Bold,
-                    color = if (isDark) TextMutedDark else TextMutedLight
+                    color = swColors.textMuted
                 )
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(icons) { iconName ->
                         val isSelected = selectedIcon == iconName
                         Surface(
                             shape = CircleShape,
-                            color = if (isSelected) (if (isDark) AppleIndigoLight else AppleIndigo) else (if (isDark) Color(0x1AFFFFFF) else Color(0x1F0F172A)),
+                            color = if (isSelected) swColors.primary else swColors.inputFill,
                             border = androidx.compose.foundation.BorderStroke(
                                 1.dp,
-                                if (isSelected) Color.White.copy(alpha = 0.8f) else Color.Transparent
+                                if (isSelected) swColors.accent else Color.Transparent
                             ),
                             modifier = Modifier
                                 .size(42.dp)
@@ -320,7 +322,7 @@ fun AddCategoryDialog(
                                 Icon(
                                     getIconVector(iconName),
                                     contentDescription = iconName,
-                                    tint = if (isSelected) Color.White else (if (isDark) TextPrimaryDark else TextPrimaryLight),
+                                    tint = if (isSelected) swColors.onPrimary else swColors.textPrimary,
                                     modifier = Modifier.size(20.dp)
                                 )
                             }
@@ -332,12 +334,12 @@ fun AddCategoryDialog(
                     "Select Color",
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.Bold,
-                    color = if (isDark) TextMutedDark else TextMutedLight
+                    color = swColors.textMuted
                 )
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     items(colors) { hex ->
                         val isSelected = selectedColor == hex
-                        val c = runCatching { Color(android.graphics.Color.parseColor(hex)) }.getOrDefault(AppleIndigo)
+                        val c = runCatching { Color(android.graphics.Color.parseColor(hex)) }.getOrDefault(swColors.primary)
                         Box(
                             modifier = Modifier
                                 .size(36.dp)
@@ -346,7 +348,7 @@ fun AddCategoryDialog(
                                 .clickable { selectedColor = hex }
                                 .border(
                                     if (isSelected) 3.dp else 1.dp,
-                                    if (isSelected) (if (isDark) Color.White else Color(0xFF0F172A)) else Color.Transparent,
+                                    if (isSelected) swColors.accent else Color.Transparent,
                                     CircleShape
                                 )
                         )
@@ -368,7 +370,7 @@ fun AddCategoryDialog(
             TextButton(onClick = onDismiss) {
                 Text(
                     "Cancel",
-                    color = if (isDark) TextMutedDark else TextMutedLight
+                    color = swColors.textMuted
                 )
             }
         }

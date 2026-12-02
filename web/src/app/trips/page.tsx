@@ -203,7 +203,7 @@ export default function TripsPage() {
                     </button>
                     <button
                       onClick={() => deleteTrip(selectedTrip.id)}
-                      className="p-2 rounded-xl text-muted-foreground hover:bg-rose-500/10 hover:text-rose-500 transition-colors"
+                      className="p-2 rounded-xl text-muted-foreground hover:bg-expense/10 hover:text-expense transition-colors"
                       title="Delete Trip"
                     >
                       <Trash2 className="w-4 h-4" />

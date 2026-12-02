@@ -20,10 +20,10 @@ import {
 import { LoanFormModal } from '@/components/loans/LoanFormModal';
 import { LoanDetailModal } from '@/components/loans/LoanDetailModal';
 import { EmiCalculatorView } from '@/components/loans/EmiCalculatorView';
-
-const CHART_PALETTE = ['#9C4259', '#D4AF6A', '#B9AD9A', '#D98BA0', '#8FB39A', '#8A6A52'];
+import { useSpendwiseTheme } from '@/components/theme-provider';
 
 export default function LoansPage() {
+  const { chartColors } = useSpendwiseTheme();
   const {
     loans,
     loanPayments,
@@ -148,7 +148,7 @@ export default function LoansPage() {
               type="button"
               onClick={() => setTab('loans')}
               className={`px-4 py-2 rounded-xl text-xs font-bold transition-all min-h-[38px] ${
-                tab === 'loans' ? 'bg-[#D4AF6A] text-[#2A0F1A]' : 'text-muted-foreground hover:text-foreground'
+                tab === 'loans' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'
               }`}
             >
               My Loans
@@ -158,7 +158,7 @@ export default function LoansPage() {
               onClick={() => setTab('calculator')}
               className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold transition-all min-h-[38px] ${
                 tab === 'calculator'
-                  ? 'bg-[#D4AF6A] text-[#2A0F1A]'
+                  ? 'bg-primary text-primary-foreground'
                   : 'text-muted-foreground hover:text-foreground'
               }`}
             >
@@ -174,7 +174,7 @@ export default function LoansPage() {
               setPrefillCalc(null);
               setIsAddOpen(true);
             }}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-[#D4AF6A] hover:opacity-95 text-[#2A0F1A] text-sm font-bold min-h-[44px] shadow-sm"
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-primary hover:opacity-95 text-primary-foreground text-sm font-bold min-h-[44px] shadow-sm"
           >
             <Plus className="w-4 h-4" />
             Add loan
@@ -206,7 +206,7 @@ export default function LoansPage() {
               <div className="flex gap-8">
                 <div>
                   <p className="text-xs text-muted-foreground">Monthly EMI</p>
-                  <p className="text-xl font-extrabold text-[#D4AF6A] tabular-nums">
+                  <p className="text-xl font-extrabold text-accent tabular-nums">
                     {formatInrPaise(totalMonthlyEmiPaise)}
                   </p>
                 </div>
@@ -237,7 +237,7 @@ export default function LoansPage() {
                         key={item.loan.id}
                         style={{
                           width: `${Math.max(2, widthPct)}%`,
-                          backgroundColor: CHART_PALETTE[idx % CHART_PALETTE.length],
+                          backgroundColor: chartColors[idx % chartColors.length],
                         }}
                       />
                     );
@@ -253,7 +253,7 @@ export default function LoansPage() {
                         <div className="flex items-center gap-2 min-w-0">
                           <span
                             className="w-2.5 h-2.5 rounded-full shrink-0"
-                            style={{ backgroundColor: CHART_PALETTE[idx % CHART_PALETTE.length] }}
+                            style={{ backgroundColor: chartColors[idx % chartColors.length] }}
                           />
                           <span className="font-semibold text-foreground truncate">{item.loan.name}</span>
                         </div>
@@ -296,14 +296,14 @@ export default function LoansPage() {
                         <div className="flex items-center gap-2">
                           <span className="text-sm font-bold text-foreground">{u.loan.name}</span>
                           {u.isOverdue && (
-                            <span className="px-2 py-0.5 rounded-lg bg-rose-500/15 text-rose-500 text-[11px] font-bold">
+                            <span className="px-2 py-0.5 rounded-lg bg-expense/15 text-expense text-[11px] font-bold">
                               Overdue
                             </span>
                           )}
                         </div>
                         <p
                           className={`text-xs ${
-                            u.isOverdue ? 'text-rose-500 font-semibold' : 'text-muted-foreground'
+                            u.isOverdue ? 'text-expense font-semibold' : 'text-muted-foreground'
                           }`}
                         >
                           Due {formatLoanDate(u.dueDate)}
@@ -319,7 +319,7 @@ export default function LoansPage() {
                           onClick={() =>
                             markEmiPaid(u.loan, u.amountPaise, u.dueDate, u.loan.payment_method)
                           }
-                          className="inline-flex items-center gap-1 px-3.5 py-2 rounded-xl bg-[#D4AF6A]/15 hover:bg-[#D4AF6A]/25 text-[#D4AF6A] text-xs font-bold min-h-[40px]"
+                          className="inline-flex items-center gap-1 px-3.5 py-2 rounded-xl bg-primary/15 hover:bg-primary/25 text-accent text-xs font-bold min-h-[40px]"
                         >
                           <CheckCircle2 className="w-3.5 h-3.5" />
                           Mark Paid
@@ -335,7 +335,7 @@ export default function LoansPage() {
           {/* Loans List */}
           {loanItems.length === 0 ? (
             <div className="p-10 rounded-3xl fintech-card text-center space-y-3">
-              <div className="w-12 h-12 rounded-2xl bg-[#D4AF6A]/15 text-[#D4AF6A] flex items-center justify-center mx-auto">
+              <div className="w-12 h-12 rounded-2xl bg-primary/15 text-accent flex items-center justify-center mx-auto">
                 <Landmark className="w-6 h-6" />
               </div>
               <h3 className="text-lg font-bold text-foreground">No loans added yet</h3>
@@ -349,7 +349,7 @@ export default function LoansPage() {
                   setPrefillCalc(null);
                   setIsAddOpen(true);
                 }}
-                className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-2xl bg-[#D4AF6A] text-[#2A0F1A] text-sm font-bold min-h-[44px]"
+                className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-2xl bg-primary text-primary-foreground text-sm font-bold min-h-[44px]"
               >
                 <Plus className="w-4 h-4" />
                 Add your first loan
@@ -368,7 +368,7 @@ export default function LoansPage() {
                   >
                     <div className="flex items-start justify-between gap-3">
                       <div className="flex items-center gap-3 min-w-0">
-                        <div className="w-11 h-11 rounded-2xl bg-[#D4AF6A]/15 text-[#D4AF6A] flex items-center justify-center shrink-0">
+                        <div className="w-11 h-11 rounded-2xl bg-primary/15 text-accent flex items-center justify-center shrink-0">
                           <Landmark className="w-5 h-5" />
                         </div>
                         <div className="min-w-0">
@@ -381,10 +381,10 @@ export default function LoansPage() {
                       <span
                         className={`px-2.5 py-1 rounded-xl text-[11px] font-bold shrink-0 ${
                           summary.isClosed
-                            ? 'bg-emerald-500/15 text-emerald-500'
+                            ? 'bg-income/15 text-income'
                             : summary.isOverdue
-                            ? 'bg-rose-500/15 text-rose-500'
-                            : 'bg-[#D4AF6A]/15 text-[#D4AF6A]'
+                            ? 'bg-expense/15 text-expense'
+                            : 'bg-primary/15 text-accent'
                         }`}
                       >
                         {summary.isClosed ? 'Closed' : summary.isOverdue ? 'Overdue' : 'Active'}
@@ -400,7 +400,7 @@ export default function LoansPage() {
                       </div>
                       <div>
                         <p className="text-muted-foreground">EMI</p>
-                        <p className="text-sm font-bold text-[#D4AF6A] tabular-nums">
+                        <p className="text-sm font-bold text-accent tabular-nums">
                           {formatInrPaise(summary.effectiveEmiPaise)}
                         </p>
                       </div>
@@ -410,7 +410,7 @@ export default function LoansPage() {
                         </p>
                         <p
                           className={`text-sm font-semibold ${
-                            summary.isOverdue ? 'text-rose-500' : 'text-foreground'
+                            summary.isOverdue ? 'text-expense' : 'text-foreground'
                           }`}
                         >
                           {(summary.isClosed ? summary.loanFreeDate : summary.nextDueDate)
@@ -426,7 +426,7 @@ export default function LoansPage() {
                       <div className="h-2 w-full rounded-full bg-secondary overflow-hidden">
                         <div
                           className={`h-full rounded-full ${
-                            summary.isClosed ? 'bg-emerald-500' : 'bg-[#D4AF6A]'
+                            summary.isClosed ? 'bg-income' : 'bg-primary'
                           }`}
                           style={{ width: `${Math.min(100, Math.max(0, pct))}%` }}
                         />

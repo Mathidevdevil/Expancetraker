@@ -4,7 +4,8 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { useFinance } from '@/context/finance-context';
 import { CURRENCIES, CurrencyCode } from '@/types/database';
-import { useTheme } from 'next-themes';
+import { useSpendwiseTheme } from '@/components/theme-provider';
+import { AppThemeMode, SPENDWISE_THEMES } from '@/lib/themes';
 import { createClient } from '@/lib/supabase/client';
 import { EditProfileModal } from '@/components/edit-profile-modal';
 import {
@@ -17,16 +18,27 @@ import {
   Database,
   User,
   Check,
-  ShieldCheck,
   Edit3,
   Mic,
   Landmark,
   ChevronRight,
+  Palette,
 } from 'lucide-react';
 
 export default function SettingsPage() {
-  const { currency, setCurrencyCode, voiceLanguage, setVoiceLanguage, autoMarkEmiPaid, setAutoMarkEmiPaid, userProfile, user, isSupabaseLive, isRealtimeConnected } = useFinance();
-  const { theme, setTheme } = useTheme();
+  const {
+    currency,
+    setCurrencyCode,
+    voiceLanguage,
+    setVoiceLanguage,
+    autoMarkEmiPaid,
+    setAutoMarkEmiPaid,
+    userProfile,
+    user,
+    isSupabaseLive,
+    isRealtimeConnected,
+  } = useFinance();
+  const { themeId, mode, resolvedMode, setThemeId, setThemeMode } = useSpendwiseTheme();
   const supabase = createClient();
 
   const [isLoggingOut, setIsLoggingOut] = useState(false);
@@ -59,13 +71,13 @@ export default function SettingsPage() {
       <div className="p-7 rounded-3xl fintech-card space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-4">
-            <div className="w-14 h-14 rounded-2xl bg-primary/15 border border-primary/30 text-primary flex items-center justify-center font-black text-xl shadow-inner shrink-0">
+            <div className="w-14 h-14 rounded-2xl bg-primary/15 border border-primary/30 text-accent flex items-center justify-center font-black text-xl shadow-inner shrink-0">
               {userProfile.initials}
             </div>
             <div>
               <div className="flex items-center gap-2">
                 <h2 className="text-lg font-bold text-foreground">{userProfile.name}</h2>
-                <span className="px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-500 text-[10px] font-bold border border-emerald-500/20">
+                <span className="px-2 py-0.5 rounded-full bg-income/10 text-income text-[10px] font-bold border border-income/25">
                   Active
                 </span>
               </div>
@@ -88,15 +100,128 @@ export default function SettingsPage() {
         </div>
       </div>
 
+      {/* Appearance (6 Themes + System / Light / Dark Mode) */}
+      <div className="p-7 rounded-3xl fintech-card space-y-5" data-testid="appearance-section">
+        <div className="flex items-center gap-3.5">
+          <div className="p-3 rounded-2xl bg-primary/15 text-accent">
+            <Palette className="w-5 h-5" />
+          </div>
+          <div>
+            <h2 className="text-base font-bold text-foreground">Appearance</h2>
+            <p className="text-xs text-muted-foreground">
+              Choose your color palette and light or dark mode
+            </p>
+          </div>
+        </div>
+
+        {/* (a) Theme Horizontal Strip */}
+        <div className="space-y-2.5">
+          <span className="block text-xs font-bold uppercase tracking-wider text-muted-foreground">
+            Theme
+          </span>
+          <div
+            className="flex gap-3 overflow-x-auto pb-2 snap-x"
+            role="radiogroup"
+            aria-label="Color theme"
+          >
+            {SPENDWISE_THEMES.map((t) => {
+              const isSelected = themeId === t.id;
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={isSelected}
+                  data-testid={`theme-card-${t.id}`}
+                  onClick={() => setThemeId(t.id)}
+                  className={`shrink-0 w-36 rounded-2xl p-2.5 text-left transition-all snap-start border-2 ${
+                    isSelected
+                      ? 'border-accent ring-2 ring-accent/40 shadow-md'
+                      : 'border-border hover:border-accent/50'
+                  } bg-surface`}
+                >
+                  {/* Mini Theme Preview scoped via data-theme + active mode */}
+                  <div
+                    data-theme={t.id}
+                    data-mode={resolvedMode}
+                    className="relative h-20 rounded-xl overflow-hidden p-2 flex flex-col justify-between bg-background border border-border"
+                  >
+                    <div
+                      className="absolute -top-4 -left-4 w-16 h-16 rounded-full blur-md bg-[rgb(var(--c-bg-glow))] opacity-55 pointer-events-none"
+                      aria-hidden="true"
+                    />
+                    <div className="relative z-10 flex items-center justify-between">
+                      <span className="w-3 h-3 rounded-full bg-primary shadow-sm" />
+                      {isSelected && (
+                        <span className="w-4 h-4 rounded-full bg-primary text-primary-foreground flex items-center justify-center">
+                          <Check className="w-2.5 h-2.5 stroke-[3]" />
+                        </span>
+                      )}
+                    </div>
+                    <div className="relative z-10 rounded-lg bg-surface border border-border px-2 py-1.5 flex items-center justify-between">
+                      <span className="h-1.5 w-8 rounded-full bg-foreground/80" />
+                      <span className="h-1.5 w-4 rounded-full bg-accent" />
+                    </div>
+                  </div>
+                  <p className="text-xs font-bold text-foreground mt-2 truncate">{t.name}</p>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* (b) Mode 3-way Segmented Control: System | Light | Dark */}
+        <div className="space-y-2.5">
+          <span className="block text-xs font-bold uppercase tracking-wider text-muted-foreground">
+            Mode
+          </span>
+          <div
+            className="grid grid-cols-3 gap-2 p-1.5 rounded-2xl bg-secondary/70 border border-border"
+            role="radiogroup"
+            aria-label="Theme mode"
+          >
+            {(
+              [
+                { id: 'system', label: 'System', Icon: Laptop },
+                { id: 'light', label: 'Light', Icon: Sun },
+                { id: 'dark', label: 'Dark', Icon: Moon },
+              ] as Array<{ id: AppThemeMode; label: string; Icon: React.ComponentType<{ className?: string }> }>
+            ).map(({ id, label, Icon }) => {
+              const isSelected = mode === id;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  role="radio"
+                  aria-checked={isSelected}
+                  data-testid={`mode-btn-${id}`}
+                  onClick={() => setThemeMode(id)}
+                  className={`py-2.5 px-3 rounded-xl flex items-center justify-center gap-2 text-xs font-bold transition-all ${
+                    isSelected
+                      ? 'bg-primary text-primary-foreground shadow-sm'
+                      : 'text-muted-foreground hover:text-foreground'
+                  }`}
+                >
+                  <Icon className="w-4 h-4" />
+                  <span>{label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+
       {/* Currency Selection */}
       <div className="p-7 rounded-3xl fintech-card space-y-4">
         <div className="flex items-center gap-3.5">
-          <div className="p-3 rounded-2xl bg-primary/10 text-primary">
+          <div className="p-3 rounded-2xl bg-primary/15 text-accent">
             <Coins className="w-5 h-5" />
           </div>
           <div>
             <h2 className="text-base font-bold text-foreground">Default Currency</h2>
-            <p className="text-xs text-muted-foreground">Used across dashboard metrics, budget limits, and CSV reports</p>
+            <p className="text-xs text-muted-foreground">
+              Used across dashboard metrics, budget limits, and CSV reports
+            </p>
           </div>
         </div>
 
@@ -111,15 +236,15 @@ export default function SettingsPage() {
                 onClick={() => setCurrencyCode(code)}
                 className={`p-4 rounded-2xl border text-left transition-all ${
                   isSelected
-                    ? 'border-primary bg-primary/10 text-primary shadow-sm'
+                    ? 'border-accent bg-primary/15 text-accent shadow-sm'
                     : 'border-border bg-secondary/30 hover:bg-secondary/60 text-foreground'
                 }`}
               >
                 <div className="flex items-center justify-between">
                   <span className="text-2xl font-black">{config.symbol}</span>
-                  {isSelected && <Check className="w-4 h-4 text-primary" />}
+                  {isSelected && <Check className="w-4 h-4 text-accent" />}
                 </div>
-                <p className="text-xs font-bold mt-1.5">{config.code}</p>
+                <p className="text-xs font-bold mt-1.5 text-foreground">{config.code}</p>
                 <p className="text-[11px] text-muted-foreground truncate">{config.name}</p>
               </button>
             );
@@ -127,59 +252,10 @@ export default function SettingsPage() {
         </div>
       </div>
 
-      {/* Appearance & Theme */}
-      <div className="p-7 rounded-3xl fintech-card space-y-4">
-        <div className="flex items-center gap-3.5">
-          <div className="p-3 rounded-2xl bg-primary/10 text-primary">
-            <Sun className="w-5 h-5" />
-          </div>
-          <div>
-            <h2 className="text-base font-bold text-foreground">Theme & Appearance</h2>
-            <p className="text-xs text-muted-foreground">Toggle between 2026 Calm Dark (default) and Clean Light mode</p>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-3 gap-3 pt-2">
-          <button
-            onClick={() => setTheme('dark')}
-            className={`p-4 rounded-2xl border flex flex-col items-center gap-2 transition-all ${
-              theme === 'dark'
-                ? 'border-primary bg-primary/10 text-primary font-bold shadow-sm'
-                : 'border-border bg-secondary/30 hover:bg-secondary/60 text-muted-foreground'
-            }`}
-          >
-            <Moon className="w-5 h-5" />
-            <span className="text-xs">Dark Mode</span>
-          </button>
-          <button
-            onClick={() => setTheme('light')}
-            className={`p-4 rounded-2xl border flex flex-col items-center gap-2 transition-all ${
-              theme === 'light'
-                ? 'border-primary bg-primary/10 text-primary font-bold shadow-sm'
-                : 'border-border bg-secondary/30 hover:bg-secondary/60 text-muted-foreground'
-            }`}
-          >
-            <Sun className="w-5 h-5" />
-            <span className="text-xs">Light Mode</span>
-          </button>
-          <button
-            onClick={() => setTheme('system')}
-            className={`p-4 rounded-2xl border flex flex-col items-center gap-2 transition-all ${
-              theme === 'system'
-                ? 'border-primary bg-primary/10 text-primary font-bold shadow-sm'
-                : 'border-border bg-secondary/30 hover:bg-secondary/60 text-muted-foreground'
-            }`}
-          >
-            <Laptop className="w-5 h-5" />
-            <span className="text-xs">System</span>
-          </button>
-        </div>
-      </div>
-
       {/* Voice Input Language & Privacy */}
       <div className="p-7 rounded-3xl fintech-card space-y-5">
         <div className="flex items-center gap-3.5">
-          <div className="p-3 rounded-2xl bg-[#D4AF6A]/15 text-[#D4AF6A]">
+          <div className="p-3 rounded-2xl bg-primary/15 text-accent">
             <Mic className="w-5 h-5" />
           </div>
           <div>
@@ -203,7 +279,7 @@ export default function SettingsPage() {
                 onClick={() => setVoiceLanguage(opt.tag)}
                 className={`p-4 rounded-2xl border flex items-center justify-between transition-all text-left ${
                   isSelected
-                    ? 'border-[#D4AF6A] bg-[#D4AF6A]/15 text-foreground shadow-sm'
+                    ? 'border-accent bg-primary/15 text-foreground shadow-sm'
                     : 'border-border bg-secondary/30 hover:bg-secondary/60 text-muted-foreground'
                 }`}
               >
@@ -211,7 +287,7 @@ export default function SettingsPage() {
                   <p className="text-sm font-bold text-foreground">{opt.label}</p>
                   <p className="text-xs text-muted-foreground">{opt.sub}</p>
                 </div>
-                {isSelected && <Check className="w-4 h-4 text-[#D4AF6A]" />}
+                {isSelected && <Check className="w-4 h-4 text-accent" />}
               </button>
             );
           })}
@@ -230,7 +306,7 @@ export default function SettingsPage() {
           className="flex items-center justify-between p-4 -mx-2 rounded-2xl hover:bg-secondary/40 transition-colors"
         >
           <div className="flex items-center gap-3.5">
-            <div className="p-3 rounded-2xl bg-[#D4AF6A]/15 text-[#D4AF6A]">
+            <div className="p-3 rounded-2xl bg-primary/15 text-accent">
               <Landmark className="w-5 h-5" />
             </div>
             <div>
@@ -243,7 +319,7 @@ export default function SettingsPage() {
           <ChevronRight className="w-5 h-5 text-muted-foreground" />
         </Link>
 
-        <div className="p-4 rounded-2xl bg-secondary/35 border border-border/50 flex items-center justify-between gap-4">
+        <div className="p-4 rounded-2xl bg-secondary/35 border border-border flex items-center justify-between gap-4">
           <div>
             <p className="text-sm font-semibold text-foreground">
               Auto-mark EMI paid on the due date
@@ -259,11 +335,11 @@ export default function SettingsPage() {
             aria-label="Auto-mark EMI paid on the due date"
             onClick={() => setAutoMarkEmiPaid(!autoMarkEmiPaid)}
             className={`relative inline-flex h-7 w-12 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 focus:outline-none ${
-              autoMarkEmiPaid ? 'bg-[#D4AF6A]' : 'bg-secondary border-border'
+              autoMarkEmiPaid ? 'bg-primary' : 'bg-secondary border-border'
             }`}
           >
             <span
-              className={`pointer-events-none inline-block h-6 w-6 transform rounded-full bg-white shadow transition duration-200 ${
+              className={`pointer-events-none inline-block h-6 w-6 transform rounded-full bg-on-primary-or-white bg-white shadow transition duration-200 ${
                 autoMarkEmiPaid ? 'translate-x-5' : 'translate-x-0'
               }`}
             />
@@ -274,7 +350,7 @@ export default function SettingsPage() {
       {/* Cloud & Realtime Status */}
       <div className="p-7 rounded-3xl fintech-card space-y-4">
         <div className="flex items-center gap-3.5">
-          <div className="p-3 rounded-2xl bg-emerald-500/10 text-emerald-500">
+          <div className="p-3 rounded-2xl bg-income/10 text-income">
             <Database className="w-5 h-5" />
           </div>
           <div>
@@ -283,11 +359,11 @@ export default function SettingsPage() {
           </div>
         </div>
 
-        <div className="p-4 rounded-2xl bg-secondary/40 border border-border/50 flex items-center justify-between text-xs">
+        <div className="p-4 rounded-2xl bg-secondary/40 border border-border flex items-center justify-between text-xs">
           <div className="flex items-center gap-2.5">
             <div
               className={`w-2.5 h-2.5 rounded-full ${
-                isRealtimeConnected ? 'bg-emerald-500 animate-pulse' : 'bg-muted-foreground'
+                isRealtimeConnected ? 'bg-income animate-pulse' : 'bg-muted-foreground'
               }`}
             />
             <span className="font-semibold text-foreground">
@@ -317,7 +393,7 @@ export default function SettingsPage() {
             <button
               onClick={handleLogout}
               disabled={isLoggingOut}
-              className="px-4 py-2 rounded-2xl bg-rose-500/10 text-rose-500 hover:bg-rose-500/20 text-xs font-semibold flex items-center gap-2 transition-colors border border-rose-500/20"
+              className="px-4 py-2 rounded-2xl bg-expense/10 text-expense hover:bg-expense/20 text-xs font-semibold flex items-center gap-2 transition-colors border border-expense/20"
             >
               <LogOut className="w-3.5 h-3.5" />
               <span>{isLoggingOut ? 'Signing out...' : 'Sign Out'}</span>

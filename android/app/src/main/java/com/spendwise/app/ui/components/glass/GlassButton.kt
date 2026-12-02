@@ -24,6 +24,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
@@ -49,45 +50,27 @@ fun GlassGradientButton(
     trailingIcon: (@Composable () -> Unit)? = null
 ) {
     val haptic = LocalHapticFeedback.current
+    val colors = MaterialTheme.spendwiseColors
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(targetValue = if (isPressed) 0.97f else 1f, label = "ButtonPressScale")
 
-    val gradientBrush = if (isDark) {
-        Brush.verticalGradient(
-            colors = listOf(
-                Gold300,
-                Gold500,
-                Gold700
-            )
+    val gradientBrush = Brush.verticalGradient(
+        colors = listOf(
+            colors.accent.copy(alpha = 0.95f),
+            colors.primary,
+            lerp(colors.primary, colors.background, 0.14f)
         )
-    } else {
-        Brush.verticalGradient(
-            colors = listOf(
-                Plum600,
-                Plum700,
-                Plum800
-            )
-        )
-    }
+    )
 
-    val textColor = if (isDark) Plum900 else Cream50
-    val shadowColor = if (isDark) Gold500.copy(alpha = 0.40f) else Plum700.copy(alpha = 0.25f)
-    val borderBrush = if (isDark) {
-        Brush.verticalGradient(
-            listOf(
-                Color(0x99FFFFFF),
-                Gold500.copy(alpha = 0.40f)
-            )
+    val textColor = colors.onPrimary
+    val shadowColor = colors.primary.copy(alpha = if (isDark) 0.40f else 0.25f)
+    val borderBrush = Brush.verticalGradient(
+        listOf(
+            colors.accent.copy(alpha = 0.65f),
+            colors.primary.copy(alpha = 0.35f)
         )
-    } else {
-        Brush.verticalGradient(
-            listOf(
-                Plum300.copy(alpha = 0.50f),
-                Plum700.copy(alpha = 0.25f)
-            )
-        )
-    }
+    )
 
     Box(
         modifier = modifier
@@ -167,21 +150,12 @@ fun GlassSecondaryButton(
     val scale by animateFloatAsState(targetValue = if (isPressed) 0.97f else 1f, label = "ButtonPressScale")
 
     val fill = colors.glassFill
-    val borderBrush = if (isDark) {
-        Brush.verticalGradient(
-            listOf(
-                Gold500.copy(alpha = 0.65f),
-                Gold500.copy(alpha = 0.25f)
-            )
+    val borderBrush = Brush.verticalGradient(
+        listOf(
+            colors.accent.copy(alpha = 0.65f),
+            colors.surfaceBorder
         )
-    } else {
-        Brush.verticalGradient(
-            listOf(
-                Gold300.copy(alpha = 0.85f),
-                Taupe300.copy(alpha = 0.40f)
-            )
-        )
-    }
+    )
     val textColor = colors.textPrimary
 
     Box(
@@ -190,7 +164,7 @@ fun GlassSecondaryButton(
             .shadow(
                 elevation = 4.dp,
                 shape = shape,
-                spotColor = if (isDark) Plum950.copy(alpha = 0.5f) else Taupe700.copy(alpha = 0.1f),
+                spotColor = colors.background.copy(alpha = if (isDark) 0.5f else 0.12f),
                 ambientColor = Color.Transparent,
                 clip = false
             )
@@ -248,7 +222,7 @@ fun GlassIconButton(
             .shadow(
                 elevation = 4.dp,
                 shape = CircleShape,
-                spotColor = if (isDark) Plum950.copy(alpha = 0.5f) else Taupe700.copy(alpha = 0.1f),
+                spotColor = colors.background.copy(alpha = if (isDark) 0.5f else 0.12f),
                 ambientColor = Color.Transparent,
                 clip = false
             )

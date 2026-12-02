@@ -3,129 +3,279 @@
 @tailwind utilities;
 
 @layer base {
+  /* Default fallback tokens = Royal Plum Dark */
   :root {
-    /* Royal Plum + Champagne Taupe + Gold Trim: Light Theme */
-    --background: 36 55% 89%; /* cream-100 #F3E6D3 */
-    --foreground: 336 47% 11%; /* plum-900 #2A0F1A */
-    
-    --card: 39 65% 95% / 0.65; /* cream glass */
-    --card-foreground: 336 47% 11%;
-    
-    --surface-elevated: 36 49% 83%; /* cream-200 #E9D8BF */
-    --surface-input: 39 65% 95%; /* cream-50 */
-    
-    --popover: 39 65% 95%;
-    --popover-foreground: 336 47% 11%;
-    
-    --primary: 341 55% 23%; /* plum-700 #5A1A2E */
-    --primary-foreground: 39 65% 95%; /* cream-50 #FBF5EA */
-    
-    --secondary: 36 49% 83%; /* cream-200 */
-    --secondary-foreground: 336 47% 11%;
-    
-    --muted: 36 49% 83%;
-    --muted-foreground: 31 13% 37%; /* taupe-700 #6B5F52 */
-    
-    --accent: 40 64% 75%; /* gold-300 #E8CC94 */
-    --accent-foreground: 41 72% 28%; /* gold-text-on-light #7A5A14 */
-    
-    --destructive: 5 61% 45%; /* expense-light #B8372C */
-    --destructive-foreground: 39 65% 95%;
-    
-    --income: 155 64% 33%; /* income-light #1E8A5E */
-    --warning: 31 85% 39%; /* warning-light #B7650F */
-    --travel: 41 72% 28%; /* gold-text-on-light */
-    
-    --border: 40 64% 75% / 0.45; /* gold-300 border */
-    --input: 37 18% 66% / 0.50; /* taupe-300 */
-    --ring: 41 72% 28%; /* gold-text-on-light */
-    --radius: 1.25rem; /* 20px */
+    --c-bg: 26 8 16;
+    --c-bg-end: 42 15 26;
+    --c-bg-glow: 122 42 63;
+    --glow-opacity: 0.34;
+    --c-primary: 212 175 106;
+    --c-on-primary: 42 15 26;
+    --c-accent: 232 204 148;
+    --c-text-primary: 251 245 234;
+    --c-text-muted: 196 184 164;
+    --c-input-border: 143 130 114;
+    --c-income: 127 209 168;
+    --c-expense: 241 136 122;
+    --c-warning: 242 166 90;
+    --c-surface-solid: 43 25 33;
+    --c-surface-elevated: 62 20 38;
+    --surface-bg: rgba(255, 255, 255, 0.07);
+    --surface-border: rgb(var(--c-accent) / 0.25);
+    --input-fill: rgba(0, 0, 0, 0.28);
+    --c-chart-1: 156 66 89;
+    --c-chart-2: 212 175 106;
+    --c-chart-3: 185 173 154;
+    --c-chart-4: 217 139 160;
+    --c-chart-5: 143 179 154;
+    --c-chart-6: 138 106 82;
+    --c-logo-start: 90 26 46;
+    --c-logo-end: 42 15 26;
+    --c-logo-ink: 212 175 106;
+    --radius: 1.25rem;
   }
 
-  .dark {
-    /* Royal Plum + Champagne Taupe + Gold Trim: Dark Theme (Default) */
-    --background: 333 53% 7%; /* plum-950 #1A0810 */
-    --foreground: 39 65% 95%; /* cream-50 #FBF5EA */
-    
-    --card: 336 47% 11% / 0.72; /* plum-900 glass with cream tint */
-    --card-foreground: 39 65% 95%;
-    
-    --surface-elevated: 334 51% 16%; /* plum-800 #3E1426 */
-    --surface-input: 336 47% 11% / 0.85; /* plum-900 */
-    
-    --popover: 336 47% 11%;
-    --popover-foreground: 39 65% 95%;
-    
-    --primary: 39 56% 62%; /* gold-500 #D4AF6A */
-    --primary-foreground: 336 47% 11%; /* plum-900 #2A0F1A */
-    
-    --secondary: 334 51% 16%; /* plum-800 */
-    --secondary-foreground: 39 65% 95%;
-    
-    --muted: 334 51% 16%;
-    --muted-foreground: 37 18% 66%; /* taupe-300 #B9AD9A */
-    
-    --accent: 39 56% 62%; /* gold-500 */
-    --accent-foreground: 336 47% 11%;
-    
-    --destructive: 8 80% 71%; /* expense-dark #F1887A */
-    --destructive-foreground: 336 47% 11%;
-    
-    --income: 150 49% 66%; /* income-dark #7FD1A8 */
-    --warning: 30 85% 65%; /* warning-dark #F2A65A */
-    --travel: 39 56% 62%; /* gold-500 */
-    
-    --border: 39 56% 62% / 0.30; /* gold-500 at 30% */
-    --input: 33 11% 50% / 0.50; /* taupe-500 */
-    --ring: 39 56% 62%; /* gold-500 */
+  /* Mode derivation rules (apply across every theme & mini preview cards) */
+  [data-mode="dark"] {
+    --c-income: 127 209 168;
+    --c-expense: 241 136 122;
+    --c-warning: 242 166 90;
+    --surface-bg: rgba(255, 255, 255, 0.07);
+    --surface-border: rgb(var(--c-accent) / 0.25);
+    --input-fill: rgba(0, 0, 0, 0.28);
   }
-}
 
-@layer base {
+  [data-mode="light"] {
+    --c-income: 30 138 94;
+    --c-expense: 184 55 44;
+    --c-warning: 183 101 15;
+    --surface-bg: rgba(255, 255, 255, 0.60);
+    --surface-border: rgb(var(--c-primary) / 0.25);
+    --input-fill: rgba(255, 255, 255, 0.80);
+  }
+
+  /* 1. Royal Plum */
+  [data-theme="royal_plum"][data-mode="dark"] {
+    --c-bg: 26 8 16; --c-bg-end: 42 15 26; --c-bg-glow: 122 42 63; --glow-opacity: 0.34;
+    --c-primary: 212 175 106; --c-on-primary: 42 15 26; --c-accent: 232 204 148;
+    --c-text-primary: 251 245 234; --c-text-muted: 196 184 164; --c-input-border: 143 130 114;
+    --c-surface-solid: 43 25 33; --c-surface-elevated: 62 20 38;
+    --c-chart-1: 156 66 89; --c-chart-2: 212 175 106; --c-chart-3: 185 173 154;
+    --c-chart-4: 217 139 160; --c-chart-5: 143 179 154; --c-chart-6: 138 106 82;
+    --c-logo-start: 90 26 46; --c-logo-end: 42 15 26; --c-logo-ink: 212 175 106;
+  }
+  [data-theme="royal_plum"][data-mode="light"] {
+    --c-bg: 243 230 211; --c-bg-end: 251 245 234; --c-bg-glow: 212 175 106; --glow-opacity: 0.30;
+    --c-primary: 90 26 46; --c-on-primary: 251 245 234; --c-accent: 122 90 20;
+    --c-text-primary: 42 15 26; --c-text-muted: 107 95 82; --c-input-border: 185 173 154;
+    --c-surface-solid: 250 245 238; --c-surface-elevated: 233 216 191;
+    --c-chart-1: 156 66 89; --c-chart-2: 176 132 51; --c-chart-3: 155 138 110;
+    --c-chart-4: 207 108 135; --c-chart-5: 102 151 117; --c-chart-6: 138 106 82;
+    --c-logo-start: 90 26 46; --c-logo-end: 42 15 26; --c-logo-ink: 212 175 106;
+  }
+
+  /* 2. Champagne Gold */
+  [data-theme="champagne_gold"][data-mode="dark"] {
+    --c-bg: 46 26 5; --c-bg-end: 46 26 5; --c-bg-glow: 166 107 46; --glow-opacity: 0.34;
+    --c-primary: 209 164 80; --c-on-primary: 46 26 5; --c-accent: 242 215 164;
+    --c-text-primary: 255 245 225; --c-text-muted: 192 179 159; --c-input-border: 142 121 94;
+    --c-surface-solid: 61 43 23; --c-surface-elevated: 92 51 17;
+    --c-chart-1: 209 164 80; --c-chart-2: 242 215 164; --c-chart-3: 166 107 46;
+    --c-chart-4: 56 189 248; --c-chart-5: 201 138 154; --c-chart-6: 94 190 151;
+    --c-logo-start: 92 51 17; --c-logo-end: 46 26 5; --c-logo-ink: 242 215 164;
+  }
+  [data-theme="champagne_gold"][data-mode="light"] {
+    --c-bg: 255 245 225; --c-bg-end: 255 253 247; --c-bg-glow: 209 164 80; --glow-opacity: 0.30;
+    --c-primary: 92 51 17; --c-on-primary: 255 245 225; --c-accent: 153 98 42;
+    --c-text-primary: 46 26 5; --c-text-muted: 105 87 67; --c-input-border: 199 178 147;
+    --c-surface-solid: 255 251 243; --c-surface-elevated: 245 229 198;
+    --c-chart-1: 182 135 48; --c-chart-2: 188 132 27; --c-chart-3: 166 107 46;
+    --c-chart-4: 8 151 215; --c-chart-5: 194 122 140; --c-chart-6: 64 159 120;
+    --c-logo-start: 92 51 17; --c-logo-end: 46 26 5; --c-logo-ink: 242 215 164;
+  }
+
+  /* 3. Royal Sapphire */
+  [data-theme="royal_sapphire"][data-mode="dark"] {
+    --c-bg: 9 23 71; --c-bg-end: 9 23 71; --c-bg-glow: 23 70 162; --glow-opacity: 0.38;
+    --c-primary: 59 130 246; --c-on-primary: 9 23 71; --c-accent: 125 178 255;
+    --c-text-primary: 230 240 255; --c-text-muted: 164 175 200; --c-input-border: 88 107 146;
+    --c-surface-solid: 26 39 84; --c-surface-elevated: 13 44 142;
+    --c-chart-1: 59 130 246; --c-chart-2: 125 178 255; --c-chart-3: 209 164 80;
+    --c-chart-4: 244 114 182; --c-chart-5: 94 190 151; --c-chart-6: 165 109 226;
+    --c-logo-start: 13 44 142; --c-logo-end: 9 23 71; --c-logo-ink: 125 178 255;
+  }
+  [data-theme="royal_sapphire"][data-mode="light"] {
+    --c-bg: 230 240 255; --c-bg-end: 245 249 255; --c-bg-glow: 125 178 255; --glow-opacity: 0.30;
+    --c-primary: 13 44 142; --c-on-primary: 230 240 255; --c-accent: 23 70 162;
+    --c-text-primary: 9 23 71; --c-text-muted: 71 84 123; --c-input-border: 163 182 218;
+    --c-surface-solid: 245 249 255; --c-surface-elevated: 211 227 252;
+    --c-chart-1: 59 130 246; --c-chart-2: 61 140 255; --c-chart-3: 180 134 47;
+    --c-chart-4: 241 79 164; --c-chart-5: 63 157 119; --c-chart-6: 165 109 226;
+    --c-logo-start: 13 44 142; --c-logo-end: 9 23 71; --c-logo-ink: 125 178 255;
+  }
+
+  /* 4. Amethyst */
+  [data-theme="amethyst"][data-mode="dark"] {
+    --c-bg: 36 16 61; --c-bg-end: 36 16 61; --c-bg-glow: 112 56 165; --glow-opacity: 0.36;
+    --c-primary: 165 109 226; --c-on-primary: 36 16 61; --c-accent: 214 182 245;
+    --c-text-primary: 243 232 255; --c-text-muted: 181 167 197; --c-input-border: 121 98 149;
+    --c-surface-solid: 51 33 75; --c-surface-elevated: 75 30 122;
+    --c-chart-1: 165 109 226; --c-chart-2: 214 182 245; --c-chart-3: 240 166 202;
+    --c-chart-4: 56 189 248; --c-chart-5: 209 164 80; --c-chart-6: 94 190 151;
+    --c-logo-start: 75 30 122; --c-logo-end: 36 16 61; --c-logo-ink: 214 182 245;
+  }
+  [data-theme="amethyst"][data-mode="light"] {
+    --c-bg: 243 232 255; --c-bg-end: 250 245 255; --c-bg-glow: 214 182 245; --glow-opacity: 0.40;
+    --c-primary: 75 30 122; --c-on-primary: 243 232 255; --c-accent: 112 56 165;
+    --c-text-primary: 36 16 61; --c-text-muted: 94 76 115; --c-input-border: 192 169 216;
+    --c-surface-solid: 250 246 255; --c-surface-elevated: 228 208 250;
+    --c-chart-1: 165 109 226; --c-chart-2: 174 110 235; --c-chart-3: 227 92 158;
+    --c-chart-4: 7 149 212; --c-chart-5: 178 132 47; --c-chart-6: 63 157 119;
+    --c-logo-start: 75 30 122; --c-logo-end: 36 16 61; --c-logo-ink: 214 182 245;
+  }
+
+  /* 5. Lavender Rose */
+  [data-theme="lavender_rose"][data-mode="dark"] {
+    --c-bg: 27 21 48; --c-bg-end: 27 21 48; --c-bg-glow: 156 137 184; --glow-opacity: 0.32;
+    --c-primary: 240 166 202; --c-on-primary: 27 21 48; --c-accent: 231 188 222;
+    --c-text-primary: 242 244 238; --c-text-muted: 177 177 181; --c-input-border: 111 99 136;
+    --c-surface-solid: 43 37 62; --c-surface-elevated: 66 53 95;
+    --c-chart-1: 240 166 202; --c-chart-2: 156 137 184; --c-chart-3: 184 190 221;
+    --c-chart-4: 231 188 222; --c-chart-5: 94 190 151; --c-chart-6: 209 164 80;
+    --c-logo-start: 156 137 184; --c-logo-end: 94 75 126; --c-logo-ink: 255 255 255;
+  }
+  [data-theme="lavender_rose"][data-mode="light"] {
+    --c-bg: 242 244 238; --c-bg-end: 251 251 249; --c-bg-glow: 240 166 202; --glow-opacity: 0.35;
+    --c-primary: 94 75 126; --c-on-primary: 255 255 255; --c-accent: 107 78 140;
+    --c-text-primary: 42 33 64; --c-text-muted: 90 80 112; --c-input-border: 184 190 221;
+    --c-surface-solid: 250 251 248; --c-surface-elevated: 234 226 237;
+    --c-chart-1: 228 96 160; --c-chart-2: 153 134 182; --c-chart-3: 129 139 195;
+    --c-chart-4: 203 111 184; --c-chart-5: 64 159 120; --c-chart-6: 180 134 47;
+    --c-logo-start: 156 137 184; --c-logo-end: 94 75 126; --c-logo-ink: 255 255 255;
+  }
+
+  /* 6. Midnight Emerald */
+  [data-theme="midnight_emerald"][data-mode="dark"] {
+    --c-bg: 7 29 22; --c-bg-end: 7 29 22; --c-bg-glow: 46 125 91; --glow-opacity: 0.35;
+    --c-primary: 94 190 151; --c-on-primary: 7 29 22; --c-accent: 159 227 196;
+    --c-text-primary: 214 247 232; --c-text-muted: 152 182 169; --c-input-border: 71 107 92;
+    --c-surface-solid: 24 45 38; --c-surface-elevated: 14 59 46;
+    --c-chart-1: 94 190 151; --c-chart-2: 159 227 196; --c-chart-3: 209 164 80;
+    --c-chart-4: 244 114 182; --c-chart-5: 56 189 248; --c-chart-6: 165 109 226;
+    --c-logo-start: 23 77 56; --c-logo-end: 7 29 22; --c-logo-ink: 159 227 196;
+  }
+  [data-theme="midnight_emerald"][data-mode="light"] {
+    --c-bg: 214 247 232; --c-bg-end: 239 253 247; --c-bg-glow: 94 190 151; --glow-opacity: 0.35;
+    --c-primary: 14 59 46; --c-on-primary: 214 247 232; --c-accent: 23 77 56;
+    --c-text-primary: 7 29 22; --c-text-muted: 65 90 81; --c-input-border: 139 191 168;
+    --c-surface-solid: 239 252 246; --c-surface-elevated: 190 234 214;
+    --c-chart-1: 63 157 119; --c-chart-2: 47 161 109; --c-chart-3: 180 134 47;
+    --c-chart-4: 241 79 164; --c-chart-5: 8 151 215; --c-chart-6: 165 109 226;
+    --c-logo-start: 23 77 56; --c-logo-end: 7 29 22; --c-logo-ink: 159 227 196;
+  }
+
   * {
     @apply border-border;
   }
+
+  html {
+    transition: background-color 250ms ease, color 250ms ease;
+  }
+
   body {
-    @apply bg-background text-foreground antialiased selection:bg-primary/25 selection:text-white font-sans;
+    background: linear-gradient(180deg, rgb(var(--c-bg)) 0%, rgb(var(--c-bg-end)) 100%);
+    background-attachment: fixed;
+    @apply text-foreground antialiased font-sans;
+    transition: background-color 250ms ease, color 250ms ease;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   }
 }
 
-/* Royal Plum + Champagne Taupe + Gold Trim Glass Utilities */
+/* Soft ambient blurred glow blobs powered by --c-bg-glow */
+.theme-ambient-glow {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  overflow: hidden;
+}
+
+.theme-ambient-glow::before,
+.theme-ambient-glow::after {
+  content: "";
+  position: absolute;
+  border-radius: 9999px;
+  filter: blur(110px);
+  opacity: var(--glow-opacity);
+  transition: background-color 250ms ease, opacity 250ms ease;
+}
+
+.theme-ambient-glow::before {
+  width: 46vw;
+  height: 46vw;
+  max-width: 560px;
+  max-height: 560px;
+  top: -12%;
+  left: -8%;
+  background: rgb(var(--c-bg-glow));
+}
+
+.theme-ambient-glow::after {
+  width: 40vw;
+  height: 40vw;
+  max-width: 480px;
+  max-height: 480px;
+  bottom: -14%;
+  right: -6%;
+  background: rgb(var(--c-accent));
+  opacity: calc(var(--glow-opacity) * 0.55);
+}
+
+/* Derived Role Glass Cards */
 .fintech-card {
-  background-color: hsl(var(--card));
-  border: 1px solid hsl(var(--border));
-  border-radius: 1.5rem; /* 24px */
-  box-shadow: 0 10px 25px -5px rgba(26, 8, 16, 0.4);
+  background-color: var(--surface-bg);
+  border: 1px solid var(--surface-border);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border-radius: 1.5rem;
+  box-shadow: 0 10px 28px -8px rgb(var(--c-bg) / 0.45);
+  transition: background-color 250ms ease, border-color 250ms ease, color 250ms ease;
 }
 
 .fintech-card-hover {
-  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.2s ease;
+  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.2s ease, background-color 250ms ease;
 }
 
 .fintech-card-hover:hover {
   transform: translateY(-2px);
-  border-color: hsl(var(--primary));
-  box-shadow: 0 16px 32px -12px rgba(212, 175, 106, 0.25);
+  border-color: rgb(var(--c-accent) / 0.55);
+  box-shadow: 0 16px 32px -12px rgb(var(--c-primary) / 0.25);
 }
 
 .fintech-hero-card {
-  background: radial-gradient(120% 120% at 50% 0%, hsl(var(--surface-elevated)) 0%, hsl(var(--card)) 100%);
-  border: 1px solid hsl(var(--border));
-  border-radius: 1.75rem; /* 28px */
+  background: radial-gradient(120% 120% at 50% 0%, rgb(var(--c-surface-elevated) / 0.65) 0%, var(--surface-bg) 100%);
+  border: 1px solid var(--surface-border);
+  border-radius: 1.75rem;
   position: relative;
   overflow: hidden;
+  transition: background-color 250ms ease, border-color 250ms ease;
 }
 
-/* Velvet noise texture & S-curve watermark for hero cards */
 .fintech-hero-card::before {
   content: "";
   position: absolute;
   inset: 0;
   opacity: 0.035;
-  background-image: radial-gradient(#FBF5EA 1px, transparent 0);
+  background-image: radial-gradient(rgb(var(--c-text-primary)) 1px, transparent 0);
   background-size: 16px 16px;
   pointer-events: none;
+}
+
+.theme-input {
+  background-color: var(--input-fill);
+  border-color: rgb(var(--c-input-border) / 0.55);
+  color: rgb(var(--c-text-primary));
+  transition: background-color 250ms ease, border-color 250ms ease, color 250ms ease;
 }
 
 @keyframes float-subtle {
@@ -141,9 +291,7 @@
   animation: float-subtle 6s ease-in-out infinite;
 }
 
-/* =========================================================
-   3D Login Scene Animations & Tactile Controls
-   ========================================================= */
+/* 3D Login Scene Animations */
 @keyframes login-card-spring {
   0% {
     opacity: 0;

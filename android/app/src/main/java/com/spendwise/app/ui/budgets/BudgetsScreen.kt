@@ -213,6 +213,7 @@ fun BudgetsScreen(
     isDark: Boolean = isSystemInDarkTheme()
 ) {
     val state by viewModel.uiState.collectAsState()
+    val swColors = MaterialTheme.spendwiseColors
     var isAddDialogOpen by remember { mutableStateOf(false) }
     var editingBudget by remember { mutableStateOf<BudgetItemUi?>(null) }
     var pendingDeleteBudget by remember { mutableStateOf<BudgetItemUi?>(null) }
@@ -238,13 +239,13 @@ fun BudgetsScreen(
                         text = "Budgets",
                         style = MaterialTheme.typography.headlineMedium,
                         fontWeight = FontWeight.ExtraBold,
-                        color = if (isDark) TextPrimaryDark else TextPrimaryLight
+                        color = swColors.textPrimary
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = "Category limits & threshold alerts for ${state.monthName}",
                         style = MaterialTheme.typography.bodySmall,
-                        color = if (isDark) TextMutedDark else TextMutedLight
+                        color = swColors.textMuted
                     )
                 }
                 Spacer(modifier = Modifier.width(12.dp))
@@ -255,7 +256,7 @@ fun BudgetsScreen(
                             Icons.Default.Add,
                             contentDescription = null,
                             modifier = Modifier.size(16.dp),
-                            tint = if (isDark) AppleIndigoLight else AppleIndigo
+                            tint = swColors.accent
                         )
                     },
                     isDark = isDark,
@@ -291,14 +292,14 @@ fun BudgetsScreen(
                         Icon(
                             Icons.Default.ChevronLeft,
                             contentDescription = "Previous Month",
-                            tint = if (isDark) TextPrimaryDark else TextPrimaryLight
+                            tint = swColors.textPrimary
                         )
                     }
                     Text(
                         text = state.monthName,
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
-                        color = if (isDark) TextPrimaryDark else TextPrimaryLight
+                        color = swColors.textPrimary
                     )
                     IconButton(
                         onClick = {
@@ -310,7 +311,7 @@ fun BudgetsScreen(
                         Icon(
                             Icons.Default.ChevronRight,
                             contentDescription = "Next Month",
-                            tint = if (isDark) TextPrimaryDark else TextPrimaryLight
+                            tint = swColors.textPrimary
                         )
                     }
                 }
@@ -331,7 +332,7 @@ fun BudgetsScreen(
                 ) {
                     val overallPct = state.overallPercent.toInt()
                     val isTotalOver = state.totalOverAmount > 0.0
-                    val progressColor = if (isTotalOver || overallPct >= 100) ExpenseRose else if (overallPct >= 80) WarningAmber else IncomeEmerald
+                    val progressColor = if (isTotalOver || overallPct >= 100) swColors.expense else if (overallPct >= 80) swColors.warning else swColors.income
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -343,7 +344,7 @@ fun BudgetsScreen(
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
                             letterSpacing = 1.2.sp,
-                            color = if (isDark) AppleIndigoLight else AppleIndigo
+                            color = swColors.accent
                         )
 
                         Surface(
@@ -367,7 +368,7 @@ fun BudgetsScreen(
                         text = "${CurrencyFormatter.format(state.totalSpent, state.currencySymbol, false)} / ${CurrencyFormatter.format(state.totalBudget, state.currencySymbol, false)}",
                         fontSize = 28.sp,
                         fontWeight = FontWeight.Black,
-                        color = if (isDark) TextPrimaryDark else TextPrimaryLight
+                        color = swColors.textPrimary
                     )
 
                     Spacer(modifier = Modifier.height(6.dp))
@@ -380,7 +381,7 @@ fun BudgetsScreen(
                         },
                         style = MaterialTheme.typography.bodySmall,
                         fontWeight = FontWeight.SemiBold,
-                        color = if (isTotalOver) ExpenseRose else if (isDark) TextMutedDark else TextMutedLight
+                        color = if (isTotalOver) swColors.expense else swColors.textMuted
                     )
 
                     Spacer(modifier = Modifier.height(12.dp))
@@ -394,7 +395,7 @@ fun BudgetsScreen(
                             .height(8.dp)
                             .clip(RoundedCornerShape(4.dp)),
                         color = progressColor,
-                        trackColor = if (isDark) Color(0x26FFFFFF) else Color(0x330F172A)
+                        trackColor = swColors.surfaceBorder
                     )
                 }
             }
@@ -407,7 +408,7 @@ fun BudgetsScreen(
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 1.sp,
-                color = if (isDark) TextMutedDark else TextMutedLight,
+                color = swColors.textMuted,
                 modifier = Modifier.padding(start = 4.dp, top = 4.dp)
             )
         }
@@ -433,14 +434,14 @@ fun BudgetsScreen(
                             Icon(
                                 Icons.Default.AccountBalanceWallet,
                                 contentDescription = null,
-                                tint = if (isDark) AppleIndigoLight else AppleIndigo,
+                                tint = swColors.accent,
                                 modifier = Modifier.size(36.dp)
                             )
                             Text(
                                 text = "No budgets configured for this month",
                                 style = MaterialTheme.typography.bodyMedium,
                                 fontWeight = FontWeight.Medium,
-                                color = if (isDark) TextMutedDark else TextMutedLight
+                                color = swColors.textMuted
                             )
                         }
                     }
@@ -448,7 +449,7 @@ fun BudgetsScreen(
             }
         } else {
             items(state.items, key = { it.budget.id }) { item ->
-                val statusColor = if (item.isExceeded || item.isOverBudget) ExpenseRose else if (item.isWarning) WarningAmber else IncomeEmerald
+                val statusColor = if (item.isExceeded || item.isOverBudget) swColors.expense else if (item.isWarning) swColors.warning else swColors.income
 
                 GlassRow(
                     isDark = isDark,
@@ -476,7 +477,7 @@ fun BudgetsScreen(
                             ) {
                                 CategoryIconView(
                                     iconName = item.category?.icon ?: "Tag",
-                                    colorHex = item.category?.color ?: "#5B4BE8",
+                                    colorHex = item.category?.color ?: DEFAULT_CATEGORY_COLOR_HEX,
                                     size = 40.dp
                                 )
                                 Column {
@@ -484,7 +485,7 @@ fun BudgetsScreen(
                                         text = item.category?.name ?: "Category",
                                         style = MaterialTheme.typography.titleMedium,
                                         fontWeight = FontWeight.Bold,
-                                        color = if (isDark) TextPrimaryDark else TextPrimaryLight
+                                        color = swColors.textPrimary
                                     )
                                     Text(
                                         text = if (item.budget.repeatMonthly) {
@@ -493,7 +494,7 @@ fun BudgetsScreen(
                                             "Limit: ${CurrencyFormatter.format(item.budget.amount, state.currencySymbol, false)} · One month"
                                         },
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = if (isDark) TextMutedDark else TextMutedLight
+                                        color = swColors.textMuted
                                     )
                                 }
                             }
@@ -505,11 +506,11 @@ fun BudgetsScreen(
                                 if (item.isExceeded) {
                                     Surface(
                                         shape = RoundedCornerShape(8.dp),
-                                        color = ExpenseRose.copy(alpha = if (isDark) 0.25f else 0.15f)
+                                        color = swColors.expense.copy(alpha = if (isDark) 0.25f else 0.15f)
                                     ) {
                                         Text(
                                             text = "Exceeded (100%+)",
-                                            color = ExpenseRose,
+                                            color = swColors.expense,
                                             fontWeight = FontWeight.Bold,
                                             fontSize = 11.sp,
                                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
@@ -518,11 +519,11 @@ fun BudgetsScreen(
                                 } else if (item.isWarning) {
                                     Surface(
                                         shape = RoundedCornerShape(8.dp),
-                                        color = WarningAmber.copy(alpha = if (isDark) 0.25f else 0.15f)
+                                        color = swColors.warning.copy(alpha = if (isDark) 0.25f else 0.15f)
                                     ) {
                                         Text(
                                             text = "Warning (80%+)",
-                                            color = WarningAmber,
+                                            color = swColors.warning,
                                             fontWeight = FontWeight.Bold,
                                             fontSize = 11.sp,
                                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
@@ -540,7 +541,7 @@ fun BudgetsScreen(
                                     Icon(
                                         Icons.Default.Edit,
                                         contentDescription = "Edit Target",
-                                        tint = if (isDark) AppleIndigoLight else AppleIndigo,
+                                        tint = swColors.accent,
                                         modifier = Modifier.size(19.dp)
                                     )
                                 }
@@ -555,7 +556,7 @@ fun BudgetsScreen(
                                     Icon(
                                         Icons.Default.DeleteOutline,
                                         contentDescription = "Delete",
-                                        tint = if (isDark) Color(0xFFCBD5E1) else Color(0xFF64748B),
+                                        tint = swColors.textMuted,
                                         modifier = Modifier.size(19.dp)
                                     )
                                 }
@@ -570,7 +571,7 @@ fun BudgetsScreen(
                                 .height(6.dp)
                                 .clip(RoundedCornerShape(3.dp)),
                             color = statusColor,
-                            trackColor = if (isDark) Color(0x26FFFFFF) else Color(0x330F172A)
+                            trackColor = swColors.surfaceBorder
                         )
 
                         Row(
@@ -581,7 +582,7 @@ fun BudgetsScreen(
                             Text(
                                 text = "Spent: ${CurrencyFormatter.format(item.spent, state.currencySymbol, false)}",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = if (isDark) TextMutedDark else TextMutedLight
+                                color = swColors.textMuted
                             )
                             Text(
                                 text = if (item.isOverBudget) {
@@ -591,7 +592,7 @@ fun BudgetsScreen(
                                 },
                                 fontWeight = FontWeight.SemiBold,
                                 style = MaterialTheme.typography.bodySmall,
-                                color = if (item.isOverBudget) ExpenseRose else if (isDark) TextPrimaryDark else TextPrimaryLight
+                                color = if (item.isOverBudget) swColors.expense else swColors.textPrimary
                             )
                             Text(
                                 text = "${item.percent.toInt()}%",
@@ -673,29 +674,30 @@ fun EditBudgetDialog(
     var repeatMonthly by remember { mutableStateOf(item.budget.repeatMonthly) }
     var applyScope by remember { mutableStateOf(BudgetEditScope.THIS_MONTH_ONLY) }
 
+    val swColors = MaterialTheme.spendwiseColors
     val fieldColors = OutlinedTextFieldDefaults.colors(
-        focusedContainerColor = if (isDark) Color(0x1AFFFFFF) else Color(0x73FFFFFF),
-        unfocusedContainerColor = if (isDark) Color(0x0FFFFFFF) else Color(0x52FFFFFF),
-        focusedBorderColor = if (isDark) AppleIndigoLight else AppleIndigo,
-        unfocusedBorderColor = if (isDark) Color(0x33FFFFFF) else Color(0x2E0F172A),
-        focusedTextColor = if (isDark) TextPrimaryDark else TextPrimaryLight,
-        unfocusedTextColor = if (isDark) TextPrimaryDark else TextPrimaryLight
+        focusedContainerColor = swColors.inputFill,
+        unfocusedContainerColor = swColors.inputFill,
+        focusedBorderColor = swColors.accent,
+        unfocusedBorderColor = swColors.inputBorder,
+        focusedTextColor = swColors.textPrimary,
+        unfocusedTextColor = swColors.textPrimary
     )
 
     AlertDialog(
         onDismissRequest = onDismiss,
         modifier = Modifier.border(
             1.dp,
-            if (isDark) DarkGlassBorderBrush else LightGlassBorderBrush,
+            swColors.glassBorderBrush,
             RoundedCornerShape(26.dp)
         ),
         shape = RoundedCornerShape(26.dp),
-        containerColor = if (isDark) SolidFallbackDark else SolidFallbackLight,
+        containerColor = swColors.solidSurface,
         title = {
             Text(
                 "Edit Target",
                 fontWeight = FontWeight.Bold,
-                color = if (isDark) TextPrimaryDark else TextPrimaryLight
+                color = swColors.textPrimary
             )
         },
         text = {
@@ -710,27 +712,27 @@ fun EditBudgetDialog(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(16.dp))
-                        .background(if (isDark) GlassFillDark else GlassFillLight)
-                        .border(1.dp, if (isDark) DarkGlassBorderBrush else LightGlassBorderBrush, RoundedCornerShape(16.dp))
+                        .background(swColors.glassFill)
+                        .border(1.dp, swColors.glassBorderBrush, RoundedCornerShape(16.dp))
                         .padding(12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     CategoryIconView(
                         iconName = item.category?.icon ?: "Tag",
-                        colorHex = item.category?.color ?: "#5B4BE8",
+                        colorHex = item.category?.color ?: DEFAULT_CATEGORY_COLOR_HEX,
                         size = 38.dp
                     )
                     Column {
                         Text(
                             text = item.category?.name ?: "Category",
                             fontWeight = FontWeight.Bold,
-                            color = if (isDark) TextPrimaryDark else TextPrimaryLight
+                            color = swColors.textPrimary
                         )
                         Text(
                             text = "Currently spent: ${CurrencyFormatter.format(item.spent, currencySymbol, false)}",
                             fontSize = 12.sp,
-                            color = if (isDark) TextMutedDark else TextMutedLight
+                            color = swColors.textMuted
                         )
                     }
                 }
@@ -745,8 +747,8 @@ fun EditBudgetDialog(
                             modifier = Modifier
                                 .weight(1f)
                                 .clip(RoundedCornerShape(10.dp))
-                                .background(if (isDark) GlassFillDark else GlassFillLight)
-                                .border(1.dp, if (isDark) DarkGlassBorderBrush else LightGlassBorderBrush, RoundedCornerShape(10.dp))
+                                .background(swColors.glassFill)
+                                .border(1.dp, swColors.glassBorderBrush, RoundedCornerShape(10.dp))
                                 .clickable {
                                     val cur = amountText.toDoubleOrNull() ?: 0.0
                                     amountText = (cur + inc).toLong().toString()
@@ -759,7 +761,7 @@ fun EditBudgetDialog(
                                 text = "+$inc",
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = if (isDark) TextPrimaryDark else TextPrimaryLight
+                                color = swColors.textPrimary
                             )
                         }
                     }
@@ -785,20 +787,20 @@ fun EditBudgetDialog(
                             text = "Repeat every month",
                             style = MaterialTheme.typography.bodyMedium,
                             fontWeight = FontWeight.SemiBold,
-                            color = if (isDark) TextPrimaryDark else TextPrimaryLight
+                            color = swColors.textPrimary
                         )
                         Text(
                             text = "Copy this limit when a new month opens",
                             style = MaterialTheme.typography.bodySmall,
-                            color = if (isDark) TextMutedDark else TextMutedLight
+                            color = swColors.textMuted
                         )
                     }
                     Switch(
                         checked = repeatMonthly,
                         onCheckedChange = { repeatMonthly = it },
                         colors = SwitchDefaults.colors(
-                            checkedThumbColor = Plum900,
-                            checkedTrackColor = Gold500
+                            checkedThumbColor = swColors.onPrimary,
+                            checkedTrackColor = swColors.primary
                         )
                     )
                 }
@@ -808,7 +810,7 @@ fun EditBudgetDialog(
                         text = "Apply changes to",
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold,
-                        color = if (isDark) TextMutedDark else TextMutedLight
+                        color = swColors.textMuted
                     )
                     listOf(
                         BudgetEditScope.THIS_MONTH_ONLY to "This month only ($monthName)",
@@ -827,14 +829,14 @@ fun EditBudgetDialog(
                                 selected = applyScope == scopeOption,
                                 onClick = { applyScope = scopeOption },
                                 colors = RadioButtonDefaults.colors(
-                                    selectedColor = if (isDark) AppleIndigoLight else AppleIndigo
+                                    selectedColor = swColors.accent
                                 )
                             )
                             Text(
                                 text = label,
                                 style = MaterialTheme.typography.bodySmall,
                                 fontWeight = FontWeight.Medium,
-                                color = if (isDark) TextPrimaryDark else TextPrimaryLight
+                                color = swColors.textPrimary
                             )
                         }
                     }
@@ -862,7 +864,7 @@ fun EditBudgetDialog(
             TextButton(onClick = onDismiss) {
                 Text(
                     "Cancel",
-                    color = if (isDark) TextMutedDark else TextMutedLight
+                    color = swColors.textMuted
                 )
             }
         }
@@ -878,6 +880,7 @@ fun AddBudgetDialog(
     onDismiss: () -> Unit,
     onSave: (categoryId: String, amount: Double, repeatMonthly: Boolean) -> Unit
 ) {
+    val swColors = MaterialTheme.spendwiseColors
     var selectedCatId by remember { mutableStateOf(availableCategories.firstOrNull()?.id ?: "") }
     var amountText by remember { mutableStateOf("") }
     var repeatMonthly by remember { mutableStateOf(true) }
@@ -886,22 +889,22 @@ fun AddBudgetDialog(
         onDismissRequest = onDismiss,
         modifier = Modifier.border(
             1.dp,
-            if (isDark) DarkGlassBorderBrush else LightGlassBorderBrush,
+            swColors.glassBorderBrush,
             RoundedCornerShape(26.dp)
         ),
         shape = RoundedCornerShape(26.dp),
-        containerColor = if (isDark) SolidFallbackDark else SolidFallbackLight,
+        containerColor = swColors.solidSurface,
         title = {
             Column {
                 Text(
                     "Set Monthly Target",
                     fontWeight = FontWeight.Bold,
-                    color = if (isDark) TextPrimaryDark else TextPrimaryLight
+                    color = swColors.textPrimary
                 )
                 Text(
                     monthName,
                     style = MaterialTheme.typography.bodySmall,
-                    color = if (isDark) TextMutedDark else TextMutedLight
+                    color = swColors.textMuted
                 )
             }
         },
@@ -917,14 +920,14 @@ fun AddBudgetDialog(
                 if (availableCategories.isEmpty()) {
                     Text(
                         "All expense categories already have budgets configured.",
-                        color = if (isDark) TextMutedDark else TextMutedLight
+                        color = swColors.textMuted
                     )
                 } else {
                     Text(
                         "Select Category",
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold,
-                        color = if (isDark) TextMutedDark else TextMutedLight
+                        color = swColors.textMuted
                     )
                     Column(
                         modifier = Modifier
@@ -947,13 +950,13 @@ fun AddBudgetDialog(
                                     selected = selectedCatId == cat.id,
                                     onClick = { selectedCatId = cat.id },
                                     colors = RadioButtonDefaults.colors(
-                                        selectedColor = if (isDark) AppleIndigoLight else AppleIndigo
+                                        selectedColor = swColors.accent
                                     )
                                 )
                                 Text(
                                     cat.name,
                                     style = MaterialTheme.typography.bodyMedium,
-                                    color = if (isDark) TextPrimaryDark else TextPrimaryLight
+                                    color = swColors.textPrimary
                                 )
                             }
                         }
@@ -967,12 +970,12 @@ fun AddBudgetDialog(
                         singleLine = true,
                         shape = RoundedCornerShape(16.dp),
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedContainerColor = if (isDark) Color(0x1AFFFFFF) else Color(0x73FFFFFF),
-                            unfocusedContainerColor = if (isDark) Color(0x0FFFFFFF) else Color(0x52FFFFFF),
-                            focusedBorderColor = if (isDark) AppleIndigoLight else AppleIndigo,
-                            unfocusedBorderColor = if (isDark) Color(0x1FFFFFFF) else Color(0x1F0F172A),
-                            focusedTextColor = if (isDark) TextPrimaryDark else TextPrimaryLight,
-                            unfocusedTextColor = if (isDark) TextPrimaryDark else TextPrimaryLight
+                            focusedContainerColor = swColors.inputFill,
+                            unfocusedContainerColor = swColors.inputFill,
+                            focusedBorderColor = swColors.accent,
+                            unfocusedBorderColor = swColors.inputBorder,
+                            focusedTextColor = swColors.textPrimary,
+                            unfocusedTextColor = swColors.textPrimary
                         ),
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -987,20 +990,20 @@ fun AddBudgetDialog(
                                 text = "Repeat every month",
                                 style = MaterialTheme.typography.bodyMedium,
                                 fontWeight = FontWeight.SemiBold,
-                                color = if (isDark) TextPrimaryDark else TextPrimaryLight
+                                color = swColors.textPrimary
                             )
                             Text(
                                 text = "Auto-copy limit to future months",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = if (isDark) TextMutedDark else TextMutedLight
+                                color = swColors.textMuted
                             )
                         }
                         Switch(
                             checked = repeatMonthly,
                             onCheckedChange = { repeatMonthly = it },
                             colors = SwitchDefaults.colors(
-                                checkedThumbColor = Plum900,
-                                checkedTrackColor = Gold500
+                                checkedThumbColor = swColors.onPrimary,
+                                checkedTrackColor = swColors.primary
                             )
                         )
                     }
@@ -1028,7 +1031,7 @@ fun AddBudgetDialog(
             TextButton(onClick = onDismiss) {
                 Text(
                     "Cancel",
-                    color = if (isDark) TextMutedDark else TextMutedLight
+                    color = swColors.textMuted
                 )
             }
         }

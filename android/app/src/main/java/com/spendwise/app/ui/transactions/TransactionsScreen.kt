@@ -47,6 +47,7 @@ fun TransactionsScreen(
     var pendingDeleteTransaction by remember { mutableStateOf<TransactionWithDetails?>(null) }
     var editingTransaction by remember { mutableStateOf<TransactionWithDetails?>(null) }
     var isExportSheetOpen by remember { mutableStateOf(false) }
+    val swColors = MaterialTheme.spendwiseColors
 
     // Group filtered transactions by friendly date
     val groupedTransactions = remember(state.transactions) {
@@ -72,13 +73,13 @@ fun TransactionsScreen(
                     text = "Activity",
                     style = MaterialTheme.typography.headlineMedium,
                     fontWeight = FontWeight.ExtraBold,
-                    color = if (isDark) TextPrimaryDark else TextPrimaryLight
+                    color = swColors.textPrimary
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     text = "${state.transactions.size} transactions recorded",
                     style = MaterialTheme.typography.bodySmall,
-                    color = if (isDark) TextMutedDark else TextMutedLight
+                    color = swColors.textMuted
                 )
             }
 
@@ -100,7 +101,7 @@ fun TransactionsScreen(
                         Icon(
                             Icons.Default.FilterAltOff,
                             contentDescription = "Clear Filters",
-                            tint = if (isDark) WarningAmber else AppleIndigo,
+                            tint = swColors.warning,
                             modifier = Modifier.size(20.dp)
                         )
                     }
@@ -118,7 +119,7 @@ fun TransactionsScreen(
                     Icon(
                         Icons.Default.FileDownload,
                         contentDescription = "Export Excel Report",
-                        tint = if (isDark) AppleIndigoLight else AppleIndigo,
+                        tint = swColors.accent,
                         modifier = Modifier.size(20.dp)
                     )
                 }
@@ -134,14 +135,14 @@ fun TransactionsScreen(
             placeholder = {
                 Text(
                     "Search notes, categories, trips...",
-                    color = if (isDark) TextTertiaryDark else TextTertiaryLight
+                    color = swColors.textMuted.copy(alpha = 0.72f)
                 )
             },
             leadingIcon = {
                 Icon(
                     Icons.Default.Search,
                     contentDescription = null,
-                    tint = if (isDark) TextMutedDark else TextMutedLight
+                    tint = swColors.textMuted
                 )
             },
             trailingIcon = {
@@ -150,7 +151,7 @@ fun TransactionsScreen(
                         Icon(
                             Icons.Default.Close,
                             contentDescription = "Clear",
-                            tint = if (isDark) TextMutedDark else TextMutedLight
+                            tint = swColors.textMuted
                         )
                     }
                 }
@@ -158,12 +159,12 @@ fun TransactionsScreen(
             singleLine = true,
             shape = RoundedCornerShape(18.dp),
             colors = OutlinedTextFieldDefaults.colors(
-                focusedContainerColor = if (isDark) Color(0x1AFFFFFF) else Color(0x73FFFFFF),
-                unfocusedContainerColor = if (isDark) Color(0x0FFFFFFF) else Color(0x52FFFFFF),
-                focusedBorderColor = if (isDark) AppleIndigoLight else AppleIndigo,
-                unfocusedBorderColor = if (isDark) Color(0x1FFFFFFF) else Color(0x1F0F172A),
-                focusedTextColor = if (isDark) TextPrimaryDark else TextPrimaryLight,
-                unfocusedTextColor = if (isDark) TextPrimaryDark else TextPrimaryLight
+                focusedContainerColor = swColors.inputFill,
+                unfocusedContainerColor = swColors.glassFill,
+                focusedBorderColor = swColors.accent,
+                unfocusedBorderColor = swColors.inputBorder,
+                focusedTextColor = swColors.textPrimary,
+                unfocusedTextColor = swColors.textPrimary
             ),
             modifier = Modifier.fillMaxWidth()
         )
@@ -179,7 +180,7 @@ fun TransactionsScreen(
                 GlassFilterChip(
                     label = "All",
                     isSelected = state.filterType == "all",
-                    selectedColor = if (isDark) AppleIndigoLight else AppleIndigo,
+                    selectedColor = swColors.primary,
                     isDark = isDark,
                     onClick = {
                         viewModel.onFilterTypeChanged("all")
@@ -191,7 +192,7 @@ fun TransactionsScreen(
                 GlassFilterChip(
                     label = "Expenses",
                     isSelected = state.filterType == "expense",
-                    selectedColor = ExpenseRose,
+                    selectedColor = swColors.expense,
                     isDark = isDark,
                     onClick = {
                         viewModel.onFilterTypeChanged("expense")
@@ -203,7 +204,7 @@ fun TransactionsScreen(
                 GlassFilterChip(
                     label = "Incomes",
                     isSelected = state.filterType == "income",
-                    selectedColor = IncomeEmerald,
+                    selectedColor = swColors.income,
                     isDark = isDark,
                     onClick = {
                         viewModel.onFilterTypeChanged("income")
@@ -216,7 +217,7 @@ fun TransactionsScreen(
                 GlassFilterChip(
                     label = cat.name,
                     isSelected = isSelected,
-                    selectedColor = if (isDark) AppleIndigoLight else AppleIndigo,
+                    selectedColor = swColors.primary,
                     isDark = isDark,
                     onClick = {
                         val newId = if (isSelected) null else cat.id
@@ -243,14 +244,14 @@ fun TransactionsScreen(
                 ) {
                     Surface(
                         shape = RoundedCornerShape(20.dp),
-                        color = if (isDark) Color(0x1AFFFFFF) else Color(0x2E0F172A),
+                        color = swColors.glassFill,
                         modifier = Modifier.size(64.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 Icons.Default.SearchOff,
                                 contentDescription = null,
-                                tint = if (isDark) TextMutedDark else TextMutedLight,
+                                tint = swColors.textMuted,
                                 modifier = Modifier.size(32.dp)
                             )
                         }
@@ -259,12 +260,12 @@ fun TransactionsScreen(
                         text = if (state.searchQuery.isEmpty() && state.filterType == "all" && state.filterCategoryId == null) "No transactions yet" else "No matching transactions",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
-                        color = if (isDark) TextPrimaryDark else TextPrimaryLight
+                        color = swColors.textPrimary
                     )
                     Text(
                         text = if (state.searchQuery.isEmpty() && state.filterType == "all" && state.filterCategoryId == null) "Tap '+' below to add your first expense or income" else "Try adjusting your filters or search term",
                         style = MaterialTheme.typography.bodySmall,
-                        color = if (isDark) TextMutedDark else TextMutedLight
+                        color = swColors.textMuted
                     )
                 }
             }
@@ -281,7 +282,7 @@ fun TransactionsScreen(
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
                             letterSpacing = 1.sp,
-                            color = if (isDark) AppleIndigoLight else AppleIndigo,
+                            color = swColors.accent,
                             modifier = Modifier.padding(top = 8.dp, start = 4.dp, bottom = 2.dp)
                         )
                     }
@@ -375,15 +376,16 @@ fun GlassFilterChip(
     isDark: Boolean,
     onClick: () -> Unit
 ) {
+    val swColors = MaterialTheme.spendwiseColors
     val fill = if (isSelected) {
         selectedColor
     } else {
-        if (isDark) GlassFillDark else GlassFillLight
+        swColors.glassFill
     }
     val borderBrush = if (isSelected) {
-        if (isDark) DarkGlassLensBorderBrush else LightGlassLensBorderBrush
+        swColors.glassLensBorderBrush
     } else {
-        if (isDark) DarkGlassBorderBrush else LightGlassBorderBrush
+        swColors.glassBorderBrush
     }
 
     Box(
@@ -399,7 +401,7 @@ fun GlassFilterChip(
             text = label,
             style = MaterialTheme.typography.labelMedium,
             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-            color = if (isSelected) Color.White else if (isDark) Color(0xFFCBD5E1) else Color(0xFF334155)
+            color = if (isSelected) swColors.onPrimary else swColors.textMuted
         )
     }
 }
@@ -413,6 +415,7 @@ fun TransactionRowItem(
     onEdit: () -> Unit,
     onDelete: () -> Unit
 ) {
+    val swColors = MaterialTheme.spendwiseColors
     val isIncome = item.transaction.type.trim().equals("income", ignoreCase = true)
     val dismissState = rememberSwipeToDismissBoxState(
         confirmValueChange = { value ->
@@ -432,9 +435,9 @@ fun TransactionRowItem(
         backgroundContent = {
             val color by animateColorAsState(
                 targetValue = if (dismissState.targetValue == SwipeToDismissBoxValue.EndToStart) {
-                    ExpenseRose
+                    swColors.expense
                 } else {
-                    if (isDark) Color(0x1FFFFFFF) else Color(0x1F0F172A)
+                    swColors.glassFill
                 },
                 label = "swipeBg"
             )
@@ -451,7 +454,7 @@ fun TransactionRowItem(
                 Icon(
                     Icons.Default.DeleteOutline,
                     contentDescription = "Delete",
-                    tint = Color.White
+                    tint = swColors.onPrimary
                 )
             }
         }
@@ -470,7 +473,7 @@ fun TransactionRowItem(
             ) {
                 CategoryIconView(
                     iconName = item.category?.icon ?: "Tag",
-                    colorHex = item.category?.color ?: "#5B4BE8",
+                    colorHex = item.category?.color ?: DEFAULT_CATEGORY_COLOR_HEX,
                     size = 42.dp
                 )
 
@@ -479,14 +482,14 @@ fun TransactionRowItem(
                         text = item.transaction.note?.takeIf { it.isNotBlank() } ?: (item.category?.name ?: "Transaction"),
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.SemiBold,
-                        color = if (isDark) TextPrimaryDark else TextPrimaryLight,
+                        color = swColors.textPrimary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
                         text = "${item.category?.name ?: "General"} • ${item.transaction.paymentMethod}",
                         style = MaterialTheme.typography.bodySmall,
-                        color = if (isDark) TextMutedDark else TextMutedLight,
+                        color = swColors.textMuted,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -504,7 +507,7 @@ fun TransactionRowItem(
                         },
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.Bold,
-                        color = if (isIncome) IncomeEmerald else if (isDark) TextPrimaryDark else TextPrimaryLight,
+                        color = if (isIncome) swColors.income else swColors.textPrimary,
                         maxLines = 1
                     )
 
@@ -515,7 +518,7 @@ fun TransactionRowItem(
                         Icon(
                             Icons.Default.Edit,
                             contentDescription = "Edit Transaction",
-                            tint = if (isDark) AppleIndigoLight else AppleIndigo,
+                            tint = swColors.accent,
                             modifier = Modifier.size(18.dp)
                         )
                     }
@@ -527,7 +530,7 @@ fun TransactionRowItem(
                         Icon(
                             Icons.Default.DeleteOutline,
                             contentDescription = "Delete",
-                            tint = if (isDark) Color(0xFFCBD5E1) else Color(0xFF64748B),
+                            tint = swColors.textMuted,
                             modifier = Modifier.size(19.dp)
                         )
                     }

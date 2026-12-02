@@ -54,6 +54,7 @@ fun DashboardScreen(
     onOpenVoiceEntry: () -> Unit = {}
 ) {
     val state by viewModel.uiState.collectAsState()
+    val swColors = MaterialTheme.spendwiseColors
     val haptic = LocalHapticFeedback.current
     var isEditProfileDialogOpen by remember { mutableStateOf(false) }
     var editingTransaction by remember { mutableStateOf<TransactionWithDetails?>(null) }
@@ -95,7 +96,7 @@ fun DashboardScreen(
                         text = "$greeting, $firstName 👋",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Medium,
-                        color = if (isDark) TextMutedDark else TextMutedLight,
+                        color = swColors.textMuted,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -103,7 +104,7 @@ fun DashboardScreen(
                         text = "Spendwise",
                         style = MaterialTheme.typography.headlineMedium,
                         fontWeight = FontWeight.ExtraBold,
-                        color = if (isDark) TextPrimaryDark else TextPrimaryLight
+                        color = swColors.textPrimary
                     )
                 }
 
@@ -112,10 +113,10 @@ fun DashboardScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    // Voice Entry Gold Circle Mic Button
+                    // Voice Entry Circle Mic Button
                     Surface(
                         shape = CircleShape,
-                        color = Gold500,
+                        color = swColors.primary,
                         modifier = Modifier
                             .size(48.dp)
                             .clickable {
@@ -127,7 +128,7 @@ fun DashboardScreen(
                             Icon(
                                 imageVector = Icons.Default.Mic,
                                 contentDescription = "Add transaction by voice",
-                                tint = Plum900,
+                                tint = swColors.onPrimary,
                                 modifier = Modifier.size(22.dp)
                             )
                         }
@@ -142,7 +143,7 @@ fun DashboardScreen(
                         Icon(
                             imageVector = if (isDark) Icons.Default.LightMode else Icons.Default.DarkMode,
                             contentDescription = if (isDark) "Switch to Light Mode" else "Switch to Dark Mode",
-                            tint = if (isDark) WarningAmber else AppleIndigo,
+                            tint = swColors.accent,
                             modifier = Modifier.size(20.dp)
                         )
                     }
@@ -156,7 +157,7 @@ fun DashboardScreen(
                         Icon(
                             Icons.Default.Settings,
                             contentDescription = "Settings",
-                            tint = if (isDark) TextMutedDark else TextMutedLight,
+                            tint = swColors.textMuted,
                             modifier = Modifier.size(20.dp)
                         )
                     }
@@ -164,10 +165,10 @@ fun DashboardScreen(
                     // Profile Avatar Glass Lens (Tappable to Edit Profile)
                     Surface(
                         shape = CircleShape,
-                        color = if (isDark) AppleIndigo.copy(alpha = 0.25f) else AppleIndigo.copy(alpha = 0.15f),
+                        color = swColors.primary.copy(alpha = 0.18f),
                         border = androidx.compose.foundation.BorderStroke(
                             1.5.dp,
-                            if (isDark) AppleIndigoLight else AppleIndigo
+                            swColors.accent
                         ),
                         modifier = Modifier
                             .size(42.dp)
@@ -181,7 +182,7 @@ fun DashboardScreen(
                                 text = state.userProfile.initials,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 14.sp,
-                                color = if (isDark) AppleIndigoLight else AppleIndigo
+                                color = swColors.accent
                             )
                         }
                     }
@@ -208,7 +209,7 @@ fun DashboardScreen(
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 1.2.sp,
-                        color = if (isDark) AppleIndigoLight else AppleIndigo
+                        color = swColors.accent
                     )
 
                     // Hero Large Balance with Tabular Digits & Indian grouping
@@ -217,7 +218,7 @@ fun DashboardScreen(
                         fontSize = 38.sp,
                         fontWeight = FontWeight.Black,
                         letterSpacing = (-0.5).sp,
-                        color = if (isDark) TextPrimaryDark else TextPrimaryLight
+                        color = swColors.textPrimary
                     )
 
                     // Monthly Trend Indicator Pill
@@ -226,7 +227,7 @@ fun DashboardScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         val isNetPositive = state.monthlyIncome >= state.monthlyExpense
-                        val trendColor = if (isNetPositive) IncomeEmerald else ExpenseRose
+                        val trendColor = if (isNetPositive) swColors.income else swColors.expense
                         val netChange = state.monthlyIncome - state.monthlyExpense
 
                         Surface(
@@ -257,7 +258,7 @@ fun DashboardScreen(
                         Text(
                             text = "vs previous period",
                             style = MaterialTheme.typography.bodySmall,
-                            color = if (isDark) TextMutedDark else TextMutedLight
+                            color = swColors.textMuted
                         )
                     }
                 }
@@ -288,13 +289,13 @@ fun DashboardScreen(
                                 text = "Monthly Inflow",
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.SemiBold,
-                                color = if (isDark) TextMutedDark else TextMutedLight
+                                color = swColors.textMuted
                             )
                             Box(
                                 modifier = Modifier
                                     .size(8.dp)
                                     .clip(CircleShape)
-                                    .background(IncomeEmerald)
+                                    .background(swColors.income)
                             )
                         }
 
@@ -302,7 +303,7 @@ fun DashboardScreen(
                             text = CurrencyFormatter.formatWithSign(state.monthlyIncome, state.currencySymbol),
                             fontSize = 20.sp,
                             fontWeight = FontWeight.Bold,
-                            color = IncomeEmerald
+                            color = swColors.income
                         )
 
                         // Mini Sparkline
@@ -333,13 +334,13 @@ fun DashboardScreen(
                                 text = "Monthly Outflow",
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.SemiBold,
-                                color = if (isDark) TextMutedDark else TextMutedLight
+                                color = swColors.textMuted
                             )
                             Box(
                                 modifier = Modifier
                                     .size(8.dp)
                                     .clip(CircleShape)
-                                    .background(ExpenseRose)
+                                    .background(swColors.expense)
                             )
                         }
 
@@ -349,7 +350,7 @@ fun DashboardScreen(
                             },
                             fontSize = 20.sp,
                             fontWeight = FontWeight.Bold,
-                            color = ExpenseRose
+                            color = swColors.expense
                         )
 
                         // Mini Sparkline
@@ -367,7 +368,6 @@ fun DashboardScreen(
         // 3b. Loans & EMI Summary Card (shown only when at least 1 loan exists)
         state.loanOverview?.let { loanCard ->
             item {
-                val colors = MaterialTheme.spendwiseColors
                 val nextDueFormatted = loanCard.nextDueDate?.let { LoanCalculator.formatDateShort(it) } ?: "Settled"
                 GlassCard(
                     isDark = isDark,
@@ -387,14 +387,14 @@ fun DashboardScreen(
                         ) {
                             Surface(
                                 shape = RoundedCornerShape(12.dp),
-                                color = if (isDark) Gold500.copy(alpha = 0.16f) else Plum700.copy(alpha = 0.10f),
+                                color = swColors.primary.copy(alpha = 0.16f),
                                 modifier = Modifier.size(42.dp)
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
                                         imageVector = Icons.Default.AccountBalance,
                                         contentDescription = "Loans & EMI",
-                                        tint = colors.accentGoldText,
+                                        tint = swColors.accent,
                                         modifier = Modifier.size(20.dp)
                                     )
                                 }
@@ -405,13 +405,13 @@ fun DashboardScreen(
                                     text = "Loans & EMI",
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.Bold,
-                                    color = colors.accentGoldText
+                                    color = swColors.accent
                                 )
                                 Text(
                                     text = "Loans & EMI: ${LoanCalculator.formatInrPaise(loanCard.totalOutstandingPaise)} outstanding · ${LoanCalculator.formatInrPaise(loanCard.totalMonthlyEmiPaise)} EMI this month · next due $nextDueFormatted",
                                     style = MaterialTheme.typography.bodySmall,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = colors.textPrimary,
+                                    color = swColors.textPrimary,
                                     maxLines = 2,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -420,7 +420,7 @@ fun DashboardScreen(
                         Icon(
                             imageVector = Icons.Default.ChevronRight,
                             contentDescription = "Open Loans & EMI",
-                            tint = colors.textSecondary
+                            tint = swColors.textMuted
                         )
                     }
                 }
@@ -432,7 +432,7 @@ fun DashboardScreen(
             item {
                 val isOver = budgetCard.totalOverAmount > 0.0
                 val overallPct = budgetCard.overallPercent.toInt()
-                val barColor = if (isOver || overallPct >= 100) ExpenseRose else if (overallPct >= 80) WarningAmber else IncomeEmerald
+                val barColor = if (isOver || overallPct >= 100) swColors.expense else if (overallPct >= 80) swColors.warning else swColors.income
                 GlassCard(
                     isDark = isDark,
                     onClick = onNavigateToBudgets,
@@ -456,14 +456,14 @@ fun DashboardScreen(
                                 Icon(
                                     imageVector = Icons.Default.PieChart,
                                     contentDescription = "Monthly Budget",
-                                    tint = if (isDark) AppleIndigoLight else AppleIndigo,
+                                    tint = swColors.accent,
                                     modifier = Modifier.size(18.dp)
                                 )
                                 Text(
                                     text = "This Month's Budget",
                                     style = MaterialTheme.typography.titleSmall,
                                     fontWeight = FontWeight.Bold,
-                                    color = if (isDark) TextPrimaryDark else TextPrimaryLight
+                                    color = swColors.textPrimary
                                 )
                             }
                             Text(
@@ -474,14 +474,14 @@ fun DashboardScreen(
                                 },
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Bold,
-                                color = if (isOver) ExpenseRose else barColor
+                                color = if (isOver) swColors.expense else barColor
                             )
                         }
 
                         Text(
                             text = "${CurrencyFormatter.format(budgetCard.totalSpent, state.currencySymbol, false)} spent of ${CurrencyFormatter.format(budgetCard.totalLimit, state.currencySymbol, false)} (${overallPct}%)",
                             style = MaterialTheme.typography.bodySmall,
-                            color = if (isDark) TextMutedDark else TextMutedLight
+                            color = swColors.textMuted
                         )
 
                         LinearProgressIndicator(
@@ -491,13 +491,13 @@ fun DashboardScreen(
                                 .height(6.dp)
                                 .clip(RoundedCornerShape(3.dp)),
                             color = barColor,
-                            trackColor = if (isDark) Color(0x26FFFFFF) else Color(0x330F172A)
+                            trackColor = swColors.surfaceBorder
                         )
 
                         if (state.budgetAlerts.isNotEmpty()) {
                             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 state.budgetAlerts.take(3).forEach { alert ->
-                                    val alertColor = if (alert.isExceeded) ExpenseRose else WarningAmber
+                                    val alertColor = if (alert.isExceeded) swColors.expense else swColors.warning
                                     Surface(
                                         shape = RoundedCornerShape(10.dp),
                                         color = alertColor.copy(alpha = if (isDark) 0.18f else 0.12f)
@@ -556,7 +556,7 @@ fun DashboardScreen(
                             text = "Spending by Category",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
-                            color = if (isDark) TextPrimaryDark else TextPrimaryLight
+                            color = swColors.textPrimary
                         )
 
                         Row(
@@ -578,13 +578,13 @@ fun DashboardScreen(
                                         text = "${state.topCategories.firstOrNull()?.percentage?.toInt() ?: 0}%",
                                         fontWeight = FontWeight.Black,
                                         fontSize = 16.sp,
-                                        color = if (isDark) TextPrimaryDark else TextPrimaryLight
+                                        color = swColors.textPrimary
                                     )
                                     Text(
                                         text = "Top Share",
                                         fontSize = 9.sp,
                                         fontWeight = FontWeight.Medium,
-                                        color = if (isDark) TextMutedDark else TextMutedLight
+                                        color = swColors.textMuted
                                     )
                                 }
                             }
@@ -595,7 +595,12 @@ fun DashboardScreen(
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 state.topCategories.take(4).forEachIndexed { idx, catSpend ->
-                                    val catColor = getCategoryChartColor(idx, catSpend.category?.color)
+                                    val catColor = getCategoryChartColor(
+                                        idx,
+                                        catSpend.category?.color,
+                                        swColors.chartColors,
+                                        swColors.primary
+                                    )
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
                                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -616,7 +621,7 @@ fun DashboardScreen(
                                                 text = catSpend.category?.name ?: "Other",
                                                 style = MaterialTheme.typography.bodySmall,
                                                 fontWeight = FontWeight.Medium,
-                                                color = if (isDark) TextPrimaryDark else TextPrimaryLight,
+                                                color = swColors.textPrimary,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis
                                             )
@@ -626,7 +631,7 @@ fun DashboardScreen(
                                             text = "${CurrencyFormatter.format(catSpend.amount, state.currencySymbol, false)} (${catSpend.percentage.toInt()}%)",
                                             style = MaterialTheme.typography.bodySmall,
                                             fontWeight = FontWeight.SemiBold,
-                                            color = if (isDark) TextMutedDark else TextMutedLight
+                                            color = swColors.textMuted
                                         )
                                     }
                                 }
@@ -664,21 +669,21 @@ fun DashboardScreen(
                                 Icon(
                                     Icons.Default.FlightTakeoff,
                                     contentDescription = null,
-                                    tint = TravelCyan,
+                                    tint = swColors.accent,
                                     modifier = Modifier.size(20.dp)
                                 )
                                 Text(
                                     text = "Upcoming Travel Plan",
                                     style = MaterialTheme.typography.titleSmall,
                                     fontWeight = FontWeight.Bold,
-                                    color = if (isDark) TextPrimaryDark else TextPrimaryLight
+                                    color = swColors.textPrimary
                                 )
                             }
                             Text(
                                 text = "View All",
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
-                                color = if (isDark) AppleIndigoLight else AppleIndigo
+                                color = swColors.accent
                             )
                         }
 
@@ -701,17 +706,17 @@ fun DashboardScreen(
                                         text = trip.destination,
                                         style = MaterialTheme.typography.titleMedium,
                                         fontWeight = FontWeight.Bold,
-                                        color = if (isDark) TextPrimaryDark else TextPrimaryLight
+                                        color = swColors.textPrimary
                                     )
                                     Surface(
                                         shape = RoundedCornerShape(8.dp),
-                                        color = TravelCyan.copy(alpha = 0.15f)
+                                        color = swColors.primary.copy(alpha = 0.15f)
                                     ) {
                                         Text(
                                             text = CurrencyFormatter.formatTripDateRange(trip.startDate, trip.endDate),
                                             style = MaterialTheme.typography.labelSmall,
                                             fontWeight = FontWeight.Bold,
-                                            color = TravelCyan,
+                                            color = swColors.accent,
                                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                                         )
                                     }
@@ -724,13 +729,13 @@ fun DashboardScreen(
                                     Text(
                                         text = "Budget: ${CurrencyFormatter.format(trip.budget, state.currencySymbol, false)}",
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = if (isDark) TextMutedDark else TextMutedLight
+                                        color = swColors.textMuted
                                     )
                                     Text(
                                         text = "Target Spend Plan",
                                         style = MaterialTheme.typography.bodySmall,
                                         fontWeight = FontWeight.Medium,
-                                        color = TravelCyan
+                                        color = swColors.accent
                                     )
                                 }
                             }
@@ -751,13 +756,13 @@ fun DashboardScreen(
                     text = "Recent Activity",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
-                    color = if (isDark) TextPrimaryDark else TextPrimaryLight
+                    color = swColors.textPrimary
                 )
                 Text(
                     text = "See All",
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.Bold,
-                    color = if (isDark) AppleIndigoLight else AppleIndigo,
+                    color = swColors.accent,
                     modifier = Modifier.clickable { onNavigateToTransactions() }
                 )
             }
@@ -781,14 +786,14 @@ fun DashboardScreen(
                         ) {
                             Surface(
                                 shape = CircleShape,
-                                color = if (isDark) Color(0x1AFFFFFF) else Color(0x1F0F172A),
+                                color = swColors.surfaceBorder,
                                 modifier = Modifier.size(54.dp)
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
                                         Icons.Default.ReceiptLong,
                                         contentDescription = null,
-                                        tint = if (isDark) TextMutedDark else TextMutedLight,
+                                        tint = swColors.textMuted,
                                         modifier = Modifier.size(28.dp)
                                     )
                                 }
@@ -797,12 +802,12 @@ fun DashboardScreen(
                                 text = "No transactions yet",
                                 style = MaterialTheme.typography.bodyMedium,
                                 fontWeight = FontWeight.SemiBold,
-                                color = if (isDark) TextPrimaryDark else TextPrimaryLight
+                                color = swColors.textPrimary
                             )
                             Text(
                                 text = "Tap the '+' button to log your first expense",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = if (isDark) TextMutedDark else TextMutedLight
+                                color = swColors.textMuted
                             )
                         }
                     }
@@ -817,7 +822,7 @@ fun DashboardScreen(
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 1.sp,
-                        color = if (isDark) AppleIndigoLight else AppleIndigo,
+                        color = swColors.accent,
                         modifier = Modifier.padding(top = 4.dp, start = 4.dp)
                     )
                 }
@@ -838,7 +843,7 @@ fun DashboardScreen(
                         ) {
                             CategoryIconView(
                                 iconName = item.category?.icon ?: "Tag",
-                                colorHex = item.category?.color ?: "#5B4BE8",
+                                colorHex = item.category?.color ?: DEFAULT_CATEGORY_COLOR_HEX,
                                 size = 42.dp
                             )
 
@@ -847,14 +852,14 @@ fun DashboardScreen(
                                     text = item.transaction.note?.takeIf { it.isNotBlank() } ?: (item.category?.name ?: "Transaction"),
                                     style = MaterialTheme.typography.bodyMedium,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = if (isDark) TextPrimaryDark else TextPrimaryLight,
+                                    color = swColors.textPrimary,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
                                     text = "${item.category?.name ?: "General"} • ${item.transaction.paymentMethod}",
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = if (isDark) TextMutedDark else TextMutedLight,
+                                    color = swColors.textMuted,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -872,12 +877,12 @@ fun DashboardScreen(
                                     },
                                     style = MaterialTheme.typography.bodyMedium,
                                     fontWeight = FontWeight.Bold,
-                                    color = if (isIncome) IncomeEmerald else if (isDark) TextPrimaryDark else TextPrimaryLight
+                                    color = if (isIncome) swColors.income else swColors.textPrimary
                                 )
                                 Icon(
                                     imageVector = Icons.Default.Edit,
                                     contentDescription = "Edit Transaction",
-                                    tint = (if (isDark) TextMutedDark else TextMutedLight).copy(alpha = 0.65f),
+                                    tint = swColors.textMuted.copy(alpha = 0.65f),
                                     modifier = Modifier.size(15.dp)
                                 )
                             }
@@ -938,7 +943,8 @@ fun MiniSparkline(
     isPositive: Boolean,
     modifier: Modifier = Modifier
 ) {
-    val lineColor = if (isPositive) IncomeEmerald else ExpenseRose
+    val swColors = MaterialTheme.spendwiseColors
+    val lineColor = if (isPositive) swColors.income else swColors.expense
     Canvas(modifier = modifier) {
         val width = size.width
         val height = size.height
@@ -978,6 +984,7 @@ fun DonutChart(
     categories: List<CategorySpend>,
     modifier: Modifier = Modifier
 ) {
+    val swColors = MaterialTheme.spendwiseColors
     Canvas(modifier = modifier) {
         val strokeWidth = 14.dp.toPx()
         val radius = (size.minDimension - strokeWidth) / 2
@@ -986,7 +993,7 @@ fun DonutChart(
 
         categories.forEachIndexed { index, item ->
             val sweepAngle = (item.percentage / 100f) * 360f
-            val itemColor = getCategoryChartColor(index, item.category?.color)
+            val itemColor = getCategoryChartColor(index, item.category?.color, swColors.chartColors, swColors.primary)
             drawArc(
                 color = itemColor,
                 startAngle = startAngle,
@@ -1004,22 +1011,27 @@ fun DonutChart(
     }
 }
 
-fun getCategoryChartColor(index: Int, colorHex: String?): Color {
-    return if (index in SpendwiseChartColors.indices) {
-        SpendwiseChartColors[index]
+fun getCategoryChartColor(
+    index: Int,
+    colorHex: String?,
+    palette: List<Color>,
+    fallbackColor: Color
+): Color {
+    return if (index in palette.indices) {
+        palette[index]
     } else {
-        parseCategoryColor(colorHex)
+        parseCategoryColor(colorHex, fallbackColor)
     }
 }
 
-fun parseCategoryColor(colorHex: String?): Color {
+fun parseCategoryColor(colorHex: String?, fallbackColor: Color): Color {
     return try {
         if (!colorHex.isNullOrBlank()) {
             Color(android.graphics.Color.parseColor(colorHex))
         } else {
-            Plum500
+            fallbackColor
         }
     } catch (_: Exception) {
-        Plum500
+        fallbackColor
     }
 }

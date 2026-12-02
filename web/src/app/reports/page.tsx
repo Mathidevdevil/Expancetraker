@@ -2,6 +2,7 @@
 
 import React, { useMemo, useState } from 'react';
 import { useFinance } from '@/context/finance-context';
+import { useSpendwiseTheme } from '@/components/theme-provider';
 import { formatCurrency } from '@/lib/utils';
 import {
   computeMonthlyFlow6Months,
@@ -22,6 +23,7 @@ import {
 
 export default function ReportsPage() {
   const { transactions, categories, currency } = useFinance();
+  const { chartColors } = useSpendwiseTheme();
   const [isExportModalOpen, setIsExportModalOpen] = useState(false);
 
   const monthlyFlow = useMemo(() => {
@@ -55,7 +57,6 @@ export default function ReportsPage() {
         return {
           id: catId,
           name: cat?.name || 'Uncategorized',
-          color: cat?.color || '#6366F1',
           icon: cat?.icon || 'Tag',
           amount: fromPaise(catPaise),
           percentage: totalExpensePaise > 0 ? (catPaise / totalExpensePaise) * 100 : 0,
@@ -85,7 +86,7 @@ export default function ReportsPage() {
 
         <button
           onClick={() => setIsExportModalOpen(true)}
-          className="px-4 py-2.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center gap-2 shadow-sm transition-all self-start sm:self-auto"
+          className="px-4 py-2.5 rounded-2xl bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-semibold flex items-center gap-2 shadow-sm transition-all self-start sm:self-auto"
         >
           <FileSpreadsheet className="w-4 h-4" />
           <span>Export Excel / CSV Sheet</span>
@@ -99,9 +100,9 @@ export default function ReportsPage() {
             <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
               Cumulative Inflow
             </span>
-            <TrendingUp className="w-4 h-4 text-emerald-500" />
+            <TrendingUp className="w-4 h-4 text-income" />
           </div>
-          <p className="text-2xl font-bold text-emerald-500 tabular-nums">
+          <p className="text-2xl font-bold text-income tabular-nums">
             +{formatCurrency(totalAllIncome, currency.symbol, false)}
           </p>
         </div>
@@ -111,9 +112,9 @@ export default function ReportsPage() {
             <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
               Cumulative Outflow
             </span>
-            <TrendingDown className="w-4 h-4 text-rose-500" />
+            <TrendingDown className="w-4 h-4 text-expense" />
           </div>
-          <p className="text-2xl font-bold text-rose-500 tabular-nums">
+          <p className="text-2xl font-bold text-expense tabular-nums">
             {totalAllExpense > 0 ? '-' : ''}
             {formatCurrency(totalAllExpense, currency.symbol, false)}
           </p>
@@ -149,7 +150,7 @@ export default function ReportsPage() {
                   {/* Income Bar */}
                   <div className="w-3.5 sm:w-6 bg-secondary rounded-t-lg relative flex items-end h-full">
                     <div
-                      className="w-full bg-emerald-500 rounded-t-lg transition-all duration-500"
+                      className="w-full bg-income rounded-t-lg transition-all duration-500"
                       style={{ height: `${Math.max(incPct, 4)}%` }}
                       title={`Income: ${formatCurrency(flow.income, currency.symbol, false)}`}
                     />
@@ -158,7 +159,7 @@ export default function ReportsPage() {
                   {/* Expense Bar */}
                   <div className="w-3.5 sm:w-6 bg-secondary rounded-t-lg relative flex items-end h-full">
                     <div
-                      className="w-full bg-rose-500 rounded-t-lg transition-all duration-500"
+                      className="w-full bg-expense rounded-t-lg transition-all duration-500"
                       style={{ height: `${Math.max(expPct, 4)}%` }}
                       title={`Expense: ${formatCurrency(flow.expense, currency.symbol, false)}`}
                     />
@@ -175,11 +176,11 @@ export default function ReportsPage() {
 
         <div className="flex items-center justify-center gap-6 text-xs font-semibold pt-4 border-t border-border">
           <div className="flex items-center gap-2">
-            <div className="w-3 h-3 rounded-full bg-emerald-500" />
+            <div className="w-3 h-3 rounded-full bg-income" />
             <span className="text-muted-foreground">Inflow</span>
           </div>
           <div className="flex items-center gap-2">
-            <div className="w-3 h-3 rounded-full bg-rose-500" />
+            <div className="w-3 h-3 rounded-full bg-expense" />
             <span className="text-muted-foreground">Outflow</span>
           </div>
         </div>
@@ -195,13 +196,15 @@ export default function ReportsPage() {
           <p className="text-xs text-muted-foreground py-8 text-center">No expenses recorded yet.</p>
         ) : (
           <div className="space-y-3.5">
-            {categorySummary.map((cat) => (
+            {categorySummary.map((cat, idx) => {
+              const seriesColor = chartColors[idx % chartColors.length];
+              return (
               <div key={cat.id} className="space-y-1.5">
                 <div className="flex items-center justify-between text-xs">
                   <div className="flex items-center gap-2.5 font-medium text-foreground">
                     <span
                       className="w-2.5 h-2.5 rounded-full"
-                      style={{ backgroundColor: cat.color }}
+                      style={{ backgroundColor: seriesColor }}
                     />
                     <span>{cat.name}</span>
                   </div>
@@ -217,12 +220,13 @@ export default function ReportsPage() {
                     className="h-full rounded-full transition-all duration-500"
                     style={{
                       width: `${Math.min(cat.percentage, 100)}%`,
-                      backgroundColor: cat.color,
+                      backgroundColor: seriesColor,
                     }}
                   />
                 </div>
               </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>

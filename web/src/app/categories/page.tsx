@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { useFinance } from '@/context/finance-context';
 import { CategoryIcon, AVAILABLE_ICONS, PALETTE_COLORS } from '@/components/category-icon';
+import { DEFAULT_CATEGORY_COLOR } from '@/lib/themes';
 import { Modal } from '@/components/ui/modal';
 import { Category, TransactionType } from '@/types/database';
 import { Plus, Edit2, Trash2 } from 'lucide-react';
@@ -17,7 +18,7 @@ export default function CategoriesPage() {
   const [name, setName] = useState('');
   const [type, setType] = useState<TransactionType>('expense');
   const [icon, setIcon] = useState('Tag');
-  const [color, setColor] = useState('#6366F1');
+  const [color, setColor] = useState<string>(DEFAULT_CATEGORY_COLOR);
 
   const filteredCategories = categories.filter((c) => c.type === activeTab);
 
@@ -26,7 +27,7 @@ export default function CategoriesPage() {
     setName('');
     setType(activeTab);
     setIcon('Tag');
-    setColor('#6366F1');
+    setColor(DEFAULT_CATEGORY_COLOR);
     setIsModalOpen(true);
   };
 
@@ -88,7 +89,7 @@ export default function CategoriesPage() {
           onClick={() => setActiveTab('expense')}
           className={`py-2 px-6 rounded-xl text-xs font-bold transition-all ${
             activeTab === 'expense'
-              ? 'bg-rose-500 text-white shadow-sm'
+              ? 'bg-expense text-on-primary shadow-sm'
               : 'text-muted-foreground hover:text-foreground'
           }`}
         >
@@ -98,7 +99,7 @@ export default function CategoriesPage() {
           onClick={() => setActiveTab('income')}
           className={`py-2 px-6 rounded-xl text-xs font-bold transition-all ${
             activeTab === 'income'
-              ? 'bg-emerald-500 text-white shadow-sm'
+              ? 'bg-income text-on-primary shadow-sm'
               : 'text-muted-foreground hover:text-foreground'
           }`}
         >
@@ -134,7 +135,7 @@ export default function CategoriesPage() {
               {!cat.is_default && (
                 <button
                   onClick={() => deleteCategory(cat.id)}
-                  className="p-2 rounded-xl text-muted-foreground hover:bg-rose-500/10 hover:text-rose-500 transition-colors"
+                  className="p-2 rounded-xl text-muted-foreground hover:bg-expense/10 hover:text-expense transition-colors"
                   title="Delete Category"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
@@ -176,7 +177,7 @@ export default function CategoriesPage() {
                 onClick={() => setType('expense')}
                 className={`py-2 text-xs font-bold rounded-lg transition-all ${
                   type === 'expense'
-                    ? 'bg-rose-500 text-white'
+                    ? 'bg-expense text-on-primary'
                     : 'text-muted-foreground'
                 }`}
               >
@@ -187,7 +188,7 @@ export default function CategoriesPage() {
                 onClick={() => setType('income')}
                 className={`py-2 text-xs font-bold rounded-lg transition-all ${
                   type === 'income'
-                    ? 'bg-emerald-500 text-white'
+                    ? 'bg-income text-on-primary'
                     : 'text-muted-foreground'
                 }`}
               >
@@ -212,7 +213,7 @@ export default function CategoriesPage() {
                       : 'border-transparent text-muted-foreground hover:bg-secondary'
                   }`}
                 >
-                  <CategoryIcon icon={i} color={icon === i ? color : '#94A3B8'} size={20} />
+                  <CategoryIcon icon={i} color={icon === i ? color : undefined} size={20} />
                 </button>
               ))}
             </div>

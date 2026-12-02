@@ -229,12 +229,12 @@ export function LoanFormModal({ initialLoan, prefill, onClose, onSave }: LoanFor
 
         {/* Live Calculation Summary */}
         {livePreview && (
-          <div className="p-4 rounded-2xl bg-secondary/40 border border-[#D4AF6A]/40 grid grid-cols-3 gap-3 text-center">
+          <div className="p-4 rounded-2xl bg-secondary/40 border border-accent/40 grid grid-cols-3 gap-3 text-center">
             <div>
               <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                 Monthly EMI
               </p>
-              <p className="text-lg font-extrabold text-[#D4AF6A] tabular-nums">
+              <p className="text-lg font-extrabold text-accent tabular-nums">
                 {formatInrPaise(livePreview.effectiveEmiPaise)}
               </p>
             </div>
@@ -297,7 +297,7 @@ export function LoanFormModal({ initialLoan, prefill, onClose, onSave }: LoanFor
                   onClick={() => setType(t)}
                   className={`px-3.5 py-2 rounded-xl text-xs font-semibold border transition-all min-h-[40px] ${
                     type === t
-                      ? 'bg-[#D4AF6A] text-[#2A0F1A] border-[#D4AF6A]'
+                      ? 'bg-primary text-primary-foreground border-primary'
                       : 'bg-secondary/40 text-foreground border-border hover:bg-secondary/70'
                   }`}
                 >
@@ -403,7 +403,7 @@ export function LoanFormModal({ initialLoan, prefill, onClose, onSave }: LoanFor
                 type="checkbox"
                 checked={isCustomEmi}
                 onChange={(e) => setIsCustomEmi(e.target.checked)}
-                className="w-5 h-5 accent-[#D4AF6A]"
+                className="w-5 h-5 accent-primary"
               />
             </label>
             {isCustomEmi && (
@@ -432,7 +432,7 @@ export function LoanFormModal({ initialLoan, prefill, onClose, onSave }: LoanFor
                   type="button"
                   aria-label="Remove rate change"
                   onClick={() => setRateChanges((prev) => prev.filter((_, i) => i !== idx))}
-                  className="text-rose-500 p-1.5"
+                  className="text-expense p-1.5"
                 >
                   <Trash2 className="w-4 h-4" />
                 </button>
@@ -486,7 +486,7 @@ export function LoanFormModal({ initialLoan, prefill, onClose, onSave }: LoanFor
                     onClick={() => setStatus(s)}
                     className={`px-4 py-2 rounded-xl text-xs font-semibold border min-h-[40px] ${
                       status === s
-                        ? 'bg-[#D4AF6A] text-[#2A0F1A] border-[#D4AF6A]'
+                        ? 'bg-primary text-primary-foreground border-primary'
                         : 'bg-secondary/40 text-foreground border-border'
                     }`}
                   >
@@ -501,7 +501,7 @@ export function LoanFormModal({ initialLoan, prefill, onClose, onSave }: LoanFor
                 type="checkbox"
                 checked={autoMarkPaid}
                 onChange={(e) => setAutoMarkPaid(e.target.checked)}
-                className="w-5 h-5 accent-[#D4AF6A]"
+                className="w-5 h-5 accent-primary"
               />
             </label>
           </div>
@@ -519,7 +519,7 @@ export function LoanFormModal({ initialLoan, prefill, onClose, onSave }: LoanFor
             />
           </div>
 
-          {error && <p className="text-xs font-semibold text-rose-500">{error}</p>}
+          {error && <p className="text-xs font-semibold text-expense">{error}</p>}
 
           <div className="flex justify-end gap-3 pt-2">
             <button
@@ -532,7 +532,7 @@ export function LoanFormModal({ initialLoan, prefill, onClose, onSave }: LoanFor
             <button
               type="submit"
               disabled={submitting}
-              className="px-6 py-2.5 rounded-2xl bg-[#D4AF6A] hover:opacity-95 text-[#2A0F1A] text-sm font-bold min-h-[44px] shadow-sm"
+              className="px-6 py-2.5 rounded-2xl bg-primary hover:opacity-95 text-primary-foreground text-sm font-bold min-h-[44px] shadow-sm"
             >
               {submitting ? 'Saving...' : initialLoan ? 'Update Loan' : 'Save Loan'}
             </button>

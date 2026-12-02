@@ -187,7 +187,7 @@ fun LoansScreen(
                         } ?: "EMI is - of this month's income"
                         Surface(
                             shape = RoundedCornerShape(12.dp),
-                            color = if (isDark) Plum800.copy(alpha = 0.65f) else Cream200.copy(alpha = 0.7f),
+                            color = colors.inputFill,
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Row(
@@ -310,7 +310,7 @@ fun LoansScreen(
                             state.upcomingEmis.forEachIndexed { idx, upcoming ->
                                 if (idx > 0) {
                                     HorizontalDivider(
-                                        color = if (isDark) Gold500.copy(alpha = 0.14f) else Taupe100,
+                                        color = colors.surfaceBorder,
                                         modifier = Modifier.padding(vertical = 8.dp)
                                     )
                                 }
@@ -506,7 +506,7 @@ private fun LoanSummaryCard(
                 ) {
                     Surface(
                         shape = RoundedCornerShape(12.dp),
-                        color = if (isDark) Gold500.copy(alpha = 0.16f) else Plum700.copy(alpha = 0.10f),
+                        color = colors.primary.copy(alpha = 0.16f),
                         modifier = Modifier.size(44.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
@@ -619,7 +619,7 @@ private fun LoanSummaryCard(
                     .height(8.dp)
                     .clip(RoundedCornerShape(4.dp)),
                 color = if (summary.isClosed) colors.income else colors.accentGoldText,
-                trackColor = if (isDark) Plum800 else Cream200
+                trackColor = colors.surfaceBorder
             )
             Spacer(modifier = Modifier.height(6.dp))
             Row(

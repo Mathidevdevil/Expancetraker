@@ -9,6 +9,7 @@ import android.util.Log
 import com.spendwise.app.budgets.BudgetAlertManager
 import com.spendwise.app.data.local.AppDatabase
 import com.spendwise.app.data.local.SecurePrefsHelper
+import com.spendwise.app.data.local.ThemePreferencesStore
 import com.spendwise.app.data.model.*
 import com.spendwise.app.data.remote.SupabaseClientProvider
 import com.spendwise.app.loans.LoanCalcInput
@@ -16,6 +17,8 @@ import com.spendwise.app.loans.LoanCalcPayment
 import com.spendwise.app.loans.LoanCalculator
 import com.spendwise.app.loans.PartPaymentMode
 import com.spendwise.app.loans.RateChange
+import com.spendwise.app.ui.theme.AppThemeId
+import com.spendwise.app.ui.theme.AppThemeMode
 import com.spendwise.app.util.BudgetEditScope
 import com.spendwise.app.util.FinanceCalculator
 import io.github.jan.supabase.gotrue.auth
@@ -55,6 +58,7 @@ class FinanceRepository @Inject constructor(
     private val supabaseProvider: SupabaseClientProvider
 ) {
     private val prefs = SecurePrefsHelper.create(context)
+    private val themePrefsStore = ThemePreferencesStore(context)
     private val categoryDao = appDatabase.categoryDao()
     private val transactionDao = appDatabase.transactionDao()
     private val budgetDao = appDatabase.budgetDao()
@@ -239,10 +243,39 @@ class FinanceRepository @Inject constructor(
         loanDao.clearAllLoans()
     }
 
+    private val _themeId = MutableStateFlow(
+        AppThemeId.fromWireKey(prefs.getString("ui_theme", AppThemeId.ROYAL_PLUM.wireKey))
+    )
+    val themeId: StateFlow<AppThemeId> = _themeId.asStateFlow()
+
     private val _themeMode = MutableStateFlow(
         prefs.getString("theme_mode", "dark") ?: "dark"
     )
     val themeMode: StateFlow<String> = _themeMode.asStateFlow()
+
+    init {
+        CoroutineScope(Dispatchers.IO).launch {
+            launch {
+                themePrefsStore.observeThemeId().collect { storedId ->
+                    _themeId.value = storedId
+                }
+            }
+            launch {
+                themePrefsStore.observeThemeMode(prefs.getString("theme_mode", "dark")).collect { storedMode ->
+                    _themeMode.value = storedMode.wireKey
+                }
+            }
+        }
+    }
+
+    fun setThemeId(themeId: AppThemeId) {
+        prefs.putString("ui_theme", themeId.wireKey)
+        _themeId.value = themeId
+        CoroutineScope(Dispatchers.IO).launch {
+            runCatching { themePrefsStore.setThemeId(themeId) }
+            syncAppearanceToProfiles(uiTheme = themeId.wireKey, uiMode = null)
+        }
+    }
 
     fun setThemeMode(mode: String) {
         val validMode = when (mode) {
@@ -251,6 +284,26 @@ class FinanceRepository @Inject constructor(
         }
         prefs.putString("theme_mode", validMode)
         _themeMode.value = validMode
+        CoroutineScope(Dispatchers.IO).launch {
+            runCatching { themePrefsStore.setThemeMode(AppThemeMode.fromWireKey(validMode)) }
+            syncAppearanceToProfiles(uiTheme = null, uiMode = validMode)
+        }
+    }
+
+    private suspend fun syncAppearanceToProfiles(uiTheme: String?, uiMode: String?) {
+        if (!supabaseProvider.isConfigured) return
+        val uid = runCatching { supabaseProvider.getClient().auth.currentUserOrNull()?.id }.getOrNull() ?: return
+        runCatching {
+            val payload = buildMap<String, String> {
+                if (uiTheme != null) put("ui_theme", uiTheme)
+                if (uiMode != null) put("ui_mode", uiMode)
+            }
+            if (payload.isNotEmpty()) {
+                supabaseProvider.getClient().from("profiles").update(payload) {
+                    filter { eq("id", uid) }
+                }
+            }
+        }
     }
 
     private val _voiceLanguage = MutableStateFlow(

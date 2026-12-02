@@ -146,17 +146,17 @@ export default function BudgetsPage() {
   const isTotalOver = budgetStats.totalOverAmount > 0;
   const overallColor =
     isTotalOver || budgetStats.overallPercent >= 100
-      ? 'text-rose-500'
+      ? 'text-expense'
       : budgetStats.overallPercent >= 80
-      ? 'text-amber-500'
-      : 'text-emerald-500';
+      ? 'text-warning'
+      : 'text-income';
 
   const overallBg =
     isTotalOver || budgetStats.overallPercent >= 100
-      ? 'bg-rose-500'
+      ? 'bg-expense'
       : budgetStats.overallPercent >= 80
-      ? 'bg-amber-500'
-      : 'bg-emerald-500';
+      ? 'bg-warning'
+      : 'bg-income';
 
   return (
     <div className="space-y-6 animate-in fade-in duration-300 max-w-6xl mx-auto pb-16">
@@ -223,7 +223,7 @@ export default function BudgetsPage() {
               / {formatCurrency(budgetStats.totalBudget, currency.symbol, false)}
             </span>
           </div>
-          <div className={`text-sm font-bold tabular-nums ${isTotalOver ? 'text-rose-500' : 'text-emerald-500'}`}>
+          <div className={`text-sm font-bold tabular-nums ${isTotalOver ? 'text-expense' : 'text-income'}`}>
             {isTotalOver
               ? `${formatCurrency(budgetStats.totalOverAmount, currency.symbol, false)} over`
               : `${formatCurrency(Math.max(budgetStats.totalRemaining, 0), currency.symbol, false)} remaining`}
@@ -249,8 +249,8 @@ export default function BudgetsPage() {
           budgetStats.items.map((item) => {
             const isOver = item.isOverBudget || item.status === 'exceeded';
             const isWarning = !isOver && item.status === 'warning';
-            const barBg = isOver ? 'bg-rose-500' : isWarning ? 'bg-amber-500' : 'bg-emerald-500';
-            const statusTextColor = isOver ? 'text-rose-500' : isWarning ? 'text-amber-500' : 'text-emerald-500';
+            const barBg = isOver ? 'bg-expense' : isWarning ? 'bg-warning' : 'bg-income';
+            const statusTextColor = isOver ? 'text-expense' : isWarning ? 'text-warning' : 'text-income';
 
             return (
               <div key={item.id} className="p-6 rounded-3xl fintech-card space-y-4">
@@ -258,7 +258,7 @@ export default function BudgetsPage() {
                   <div className="flex items-center gap-3">
                     <CategoryIcon
                       icon={item.category?.icon || 'Tag'}
-                      color={item.category?.color || '#6366F1'}
+                      color={item.category?.color}
                       size={40}
                     />
                     <div>
@@ -278,12 +278,12 @@ export default function BudgetsPage() {
 
                   <div className="flex items-center gap-2">
                     {isOver && (
-                      <span className="px-2 py-0.5 rounded-lg text-[10px] font-bold bg-rose-500/10 text-rose-500 border border-rose-500/20">
+                      <span className="px-2 py-0.5 rounded-lg text-[10px] font-bold bg-expense/10 text-expense border border-expense/25">
                         Over Budget
                       </span>
                     )}
                     {isWarning && (
-                      <span className="px-2 py-0.5 rounded-lg text-[10px] font-bold bg-amber-500/10 text-amber-500 border border-amber-500/20">
+                      <span className="px-2 py-0.5 rounded-lg text-[10px] font-bold bg-warning/10 text-warning border border-warning/25">
                         80%+ Warning
                       </span>
                     )}
@@ -291,7 +291,7 @@ export default function BudgetsPage() {
                       type="button"
                       aria-label="Edit budget"
                       onClick={() => openEditModal(item)}
-                      className="p-1.5 rounded-lg text-muted-foreground hover:bg-primary/10 hover:text-primary transition-colors"
+                      className="p-1.5 rounded-lg text-muted-foreground hover:bg-primary/10 hover:text-accent transition-colors"
                       title="Edit Budget"
                     >
                       <Edit2 className="w-4 h-4" />
@@ -300,7 +300,7 @@ export default function BudgetsPage() {
                       type="button"
                       aria-label="Delete budget"
                       onClick={() => deleteBudget(item.id)}
-                      className="p-1.5 rounded-lg text-muted-foreground hover:bg-rose-500/10 hover:text-rose-500 transition-colors"
+                      className="p-1.5 rounded-lg text-muted-foreground hover:bg-expense/10 hover:text-expense transition-colors"
                       title="Delete Budget"
                     >
                       <Trash2 className="w-4 h-4" />
@@ -320,7 +320,7 @@ export default function BudgetsPage() {
                   <span className="text-muted-foreground">
                     Spent: <span className="font-semibold text-foreground">{formatCurrency(item.spent, currency.symbol, false)}</span>
                   </span>
-                  <span className={`font-semibold tabular-nums ${item.isOverBudget ? 'text-rose-500' : 'text-foreground'}`}>
+                  <span className={`font-semibold tabular-nums ${item.isOverBudget ? 'text-expense' : 'text-foreground'}`}>
                     {item.isOverBudget
                       ? `${formatCurrency(item.overAmount, currency.symbol, false)} over`
                       : `${formatCurrency(Math.max(item.remaining, 0), currency.symbol, false)} left`}

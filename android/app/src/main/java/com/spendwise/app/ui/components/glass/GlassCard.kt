@@ -55,8 +55,8 @@ fun GlassCard(
 
     val borderBrush = colors.glassBorderBrush
 
-    val shadowSpotColor = if (isDark) Plum950.copy(alpha = 0.65f) else Taupe700.copy(alpha = 0.15f)
-    val shadowAmbientColor = if (isDark) Plum950.copy(alpha = 0.35f) else Taupe500.copy(alpha = 0.08f)
+    val shadowSpotColor = colors.background.copy(alpha = if (isDark) 0.65f else 0.16f)
+    val shadowAmbientColor = colors.textMuted.copy(alpha = if (isDark) 0.35f else 0.08f)
 
     val clickableModifier = if (onClick != null) {
         Modifier.clickable(onClick = onClick)
@@ -89,7 +89,7 @@ fun GlassCard(
                 val h = size.height
 
                 // Soft embossed S-shaped watermark in a slightly lighter tone
-                val sCurveColor = if (isDark) Plum300.copy(alpha = 0.06f) else Taupe300.copy(alpha = 0.12f)
+                val sCurveColor = colors.accent.copy(alpha = if (isDark) 0.06f else 0.12f)
                 val sPath = Path().apply {
                     moveTo(w * 0.75f, h * 0.05f)
                     cubicTo(
@@ -105,7 +105,7 @@ fun GlassCard(
                 )
 
                 // Faint noise/stipple dots overlay (3-4% opacity)
-                val dotColor = if (isDark) Cream50.copy(alpha = 0.035f) else Plum900.copy(alpha = 0.03f)
+                val dotColor = colors.textPrimary.copy(alpha = if (isDark) 0.035f else 0.03f)
                 val step = 18.dp.toPx()
                 var x = 0f
                 while (x < w) {

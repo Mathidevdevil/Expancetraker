@@ -125,6 +125,7 @@ fun TripsScreen(
     var isAddTripOpen by remember { mutableStateOf(false) }
     var pendingDeleteTrip by remember { mutableStateOf<TripWithStats?>(null) }
     val haptic = LocalHapticFeedback.current
+    val swColors = MaterialTheme.spendwiseColors
 
     LazyColumn(
         modifier = Modifier
@@ -146,13 +147,13 @@ fun TripsScreen(
                         text = "Travel Plans",
                         style = MaterialTheme.typography.headlineMedium,
                         fontWeight = FontWeight.ExtraBold,
-                        color = if (isDark) TextPrimaryDark else TextPrimaryLight
+                        color = swColors.textPrimary
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = "Trip budgets, itinerary notes, and daily average spend",
                         style = MaterialTheme.typography.bodySmall,
-                        color = if (isDark) TextMutedDark else TextMutedLight
+                        color = swColors.textMuted
                     )
                 }
                 Spacer(modifier = Modifier.width(12.dp))
@@ -163,7 +164,7 @@ fun TripsScreen(
                             Icons.Default.Add,
                             contentDescription = null,
                             modifier = Modifier.size(16.dp),
-                            tint = TravelCyan
+                            tint = swColors.accent
                         )
                     },
                     isDark = isDark,
@@ -195,14 +196,14 @@ fun TripsScreen(
                             Icon(
                                 Icons.Default.FlightTakeoff,
                                 contentDescription = null,
-                                tint = TravelCyan,
+                                tint = swColors.accent,
                                 modifier = Modifier.size(36.dp)
                             )
                             Text(
                                 text = "No travel plans configured yet",
                                 style = MaterialTheme.typography.bodyMedium,
                                 fontWeight = FontWeight.Medium,
-                                color = if (isDark) TextMutedDark else TextMutedLight
+                                color = swColors.textMuted
                             )
                         }
                     }
@@ -232,14 +233,14 @@ fun TripsScreen(
                         ) {
                             Surface(
                                 shape = RoundedCornerShape(12.dp),
-                                color = TravelCyan.copy(alpha = if (isDark) 0.22f else 0.15f),
+                                color = swColors.primary.copy(alpha = if (isDark) 0.22f else 0.15f),
                                 modifier = Modifier.size(42.dp)
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
                                         Icons.Default.FlightTakeoff,
                                         contentDescription = null,
-                                        tint = TravelCyan,
+                                        tint = swColors.accent,
                                         modifier = Modifier.size(22.dp)
                                     )
                                 }
@@ -250,12 +251,12 @@ fun TripsScreen(
                                     text = trip.destination,
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold,
-                                    color = if (isDark) TextPrimaryDark else TextPrimaryLight
+                                    color = swColors.textPrimary
                                 )
                                 Text(
                                     text = "${CurrencyFormatter.formatTripDateRange(trip.startDate, trip.endDate)} (${item.totalDays} Days)",
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = if (isDark) TextMutedDark else TextMutedLight
+                                    color = swColors.textMuted
                                 )
                             }
                         }
@@ -270,7 +271,7 @@ fun TripsScreen(
                             Icon(
                                 Icons.Default.DeleteOutline,
                                 contentDescription = "Delete",
-                                tint = if (isDark) Color(0xFFCBD5E1) else Color(0xFF64748B),
+                                tint = swColors.textMuted,
                                 modifier = Modifier.size(19.dp)
                             )
                         }
@@ -280,13 +281,13 @@ fun TripsScreen(
                         Spacer(modifier = Modifier.height(10.dp))
                         Surface(
                             shape = RoundedCornerShape(12.dp),
-                            color = if (isDark) Color(0x12FFFFFF) else Color(0x100F172A),
+                            color = swColors.inputFill,
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Text(
                                 text = trip.notes,
                                 style = MaterialTheme.typography.bodySmall,
-                                color = if (isDark) TextMutedDark else TextMutedLight,
+                                color = swColors.textMuted,
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
                             )
                         }
@@ -301,8 +302,8 @@ fun TripsScreen(
                             .fillMaxWidth()
                             .height(6.dp)
                             .clip(RoundedCornerShape(3.dp)),
-                        color = TravelCyan,
-                        trackColor = if (isDark) Color(0x26FFFFFF) else Color(0x330F172A)
+                        color = swColors.primary,
+                        trackColor = swColors.surfaceBorder
                     )
 
                     Spacer(modifier = Modifier.height(10.dp))
@@ -315,13 +316,13 @@ fun TripsScreen(
                             Text(
                                 text = "Spent / Budget",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = if (isDark) TextMutedDark else TextMutedLight
+                                color = swColors.textMuted
                             )
                             Text(
                                 text = "${CurrencyFormatter.format(item.spent, state.currencySymbol, false)} / ${CurrencyFormatter.format(trip.budget, state.currencySymbol, false)}",
                                 fontWeight = FontWeight.Bold,
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = if (isDark) TextPrimaryDark else TextPrimaryLight
+                                color = swColors.textPrimary
                             )
                         }
 
@@ -329,13 +330,13 @@ fun TripsScreen(
                             Text(
                                 text = "Daily Average",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = if (isDark) TextMutedDark else TextMutedLight
+                                color = swColors.textMuted
                             )
                             Text(
                                 text = "${CurrencyFormatter.format(item.perDayAverage, state.currencySymbol, false)}/day",
                                 fontWeight = FontWeight.Bold,
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = TravelCyan
+                                color = swColors.accent
                             )
                         }
                     }
@@ -388,24 +389,25 @@ fun AddTripDialog(
     var budgetText by remember { mutableStateOf("") }
     var notes by remember { mutableStateOf("") }
 
+    val swColors = MaterialTheme.spendwiseColors
     val fieldColors = OutlinedTextFieldDefaults.colors(
-        focusedContainerColor = if (isDark) Color(0x1AFFFFFF) else Color(0x73FFFFFF),
-        unfocusedContainerColor = if (isDark) Color(0x0FFFFFFF) else Color(0x52FFFFFF),
-        focusedBorderColor = TravelCyan,
-        unfocusedBorderColor = if (isDark) Color(0x1FFFFFFF) else Color(0x1F0F172A),
-        focusedTextColor = if (isDark) TextPrimaryDark else TextPrimaryLight,
-        unfocusedTextColor = if (isDark) TextPrimaryDark else TextPrimaryLight
+        focusedContainerColor = swColors.inputFill,
+        unfocusedContainerColor = swColors.inputFill,
+        focusedBorderColor = swColors.accent,
+        unfocusedBorderColor = swColors.inputBorder,
+        focusedTextColor = swColors.textPrimary,
+        unfocusedTextColor = swColors.textPrimary
     )
 
     AlertDialog(
         onDismissRequest = onDismiss,
         shape = RoundedCornerShape(26.dp),
-        containerColor = if (isDark) SolidFallbackDark else SolidFallbackLight,
+        containerColor = swColors.solidSurface,
         title = {
             Text(
                 "New Travel Plan",
                 fontWeight = FontWeight.Bold,
-                color = if (isDark) TextPrimaryDark else TextPrimaryLight
+                color = swColors.textPrimary
             )
         },
         text = {
@@ -477,7 +479,7 @@ fun AddTripDialog(
             TextButton(onClick = onDismiss) {
                 Text(
                     "Cancel",
-                    color = if (isDark) TextMutedDark else TextMutedLight
+                    color = swColors.textMuted
                 )
             }
         }

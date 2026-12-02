@@ -147,7 +147,7 @@ fun LoanDetailScreen(
                                 contentAlignment = Alignment.Center
                             ) {
                                 val pct = (summary.progressFraction * 100f).toInt().coerceIn(0, 100)
-                                val ringTrack = if (isDark) Plum800 else Cream200
+                                val ringTrack = colors.surfaceBorder
                                 val ringFill = if (summary.isClosed) colors.income else colors.accentGoldText
                                 Canvas(modifier = Modifier.fillMaxSize()) {
                                     val stroke = 10.dp.toPx()
@@ -190,7 +190,7 @@ fun LoanDetailScreen(
                         }
 
                         HorizontalDivider(
-                            color = if (isDark) Gold500.copy(alpha = 0.16f) else Taupe100,
+                            color = colors.surfaceBorder,
                             modifier = Modifier.padding(vertical = 12.dp)
                         )
 
@@ -333,7 +333,7 @@ fun LoanDetailScreen(
                             Spacer(modifier = Modifier.height(8.dp))
                             item.payments.forEachIndexed { idx, p ->
                                 if (idx > 0) {
-                                    HorizontalDivider(color = if (isDark) Gold500.copy(alpha = 0.14f) else Taupe100, modifier = Modifier.padding(vertical = 6.dp))
+                                    HorizontalDivider(color = colors.surfaceBorder, modifier = Modifier.padding(vertical = 6.dp))
                                 }
                                 Row(
                                     modifier = Modifier
@@ -416,9 +416,9 @@ fun LoanDetailScreen(
 
             items(visibleSchedule, key = { it.installmentNumber }) { row ->
                 val highlightBg = when {
-                    row.isNextDue -> if (isDark) Gold500.copy(alpha = 0.14f) else Gold300.copy(alpha = 0.25f)
-                    row.isPaid -> if (isDark) IncomeDark.copy(alpha = 0.08f) else IncomeLight.copy(alpha = 0.06f)
-                    else -> if (isDark) Plum900.copy(alpha = 0.4f) else Cream50.copy(alpha = 0.8f)
+                    row.isNextDue -> colors.primary.copy(alpha = 0.14f)
+                    row.isPaid -> colors.income.copy(alpha = 0.08f)
+                    else -> colors.solidSurface.copy(alpha = 0.55f)
                 }
                 Row(
                     modifier = Modifier
@@ -426,7 +426,7 @@ fun LoanDetailScreen(
                         .background(highlightBg, RoundedCornerShape(12.dp))
                         .border(
                             width = if (row.isNextDue) 1.dp else 0.5.dp,
-                            color = if (row.isNextDue) colors.accentGoldText else (if (isDark) Gold500.copy(alpha = 0.12f) else Taupe100),
+                            color = if (row.isNextDue) colors.accentGoldText else colors.surfaceBorder,
                             shape = RoundedCornerShape(12.dp)
                         )
                         .padding(horizontal = 12.dp, vertical = 10.dp),
@@ -495,7 +495,7 @@ fun LoanDetailScreen(
     if (showForecloseConfirm) {
         AlertDialog(
             onDismissRequest = { showForecloseConfirm = false },
-            containerColor = if (isDark) Plum900 else Cream50,
+            containerColor = colors.solidSurface,
             title = { Text("Foreclose ${loan.name}?", color = colors.textPrimary, fontWeight = FontWeight.Bold) },
             text = {
                 Text(
@@ -594,7 +594,7 @@ private fun PartPaymentSheet(
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        containerColor = if (isDark) Plum900 else Cream50,
+        containerColor = colors.solidSurface,
         contentColor = colors.textPrimary
     ) {
         Column(

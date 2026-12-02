@@ -12,6 +12,10 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.spendwise.app.ui.theme.GoogleBlue
+import com.spendwise.app.ui.theme.GoogleGreen
+import com.spendwise.app.ui.theme.GoogleRed
+import com.spendwise.app.ui.theme.GoogleYellow
 
 /**
  * Authentic 4-color Google "G" logo vector rendered cleanly via Compose Canvas.
@@ -25,10 +29,10 @@ fun GoogleLogoVector(
         val w = this.size.width
         val h = this.size.height
 
-        val red = Color(0xFFEA4335)
-        val yellow = Color(0xFFFBBC05)
-        val green = Color(0xFF34A853)
-        val blue = Color(0xFF4285F4)
+        val red = GoogleRed
+        val yellow = GoogleYellow
+        val green = GoogleGreen
+        val blue = GoogleBlue
 
         // 1. Blue horizontal bar & right arc
         val bluePath = Path().apply {

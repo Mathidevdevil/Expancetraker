@@ -152,13 +152,14 @@ fun QuickAddBottomSheet(
         }
     }
 
+    val swColors = MaterialTheme.spendwiseColors
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = if (isDark) Color(0xF2121524) else Color(0xF7F8FAFC),
+        containerColor = swColors.solidSurface,
         dragHandle = {
             BottomSheetDefaults.DragHandle(
-                color = if (isDark) Color(0x66FFFFFF) else Color(0x4D0F172A)
+                color = swColors.surfaceBorder
             )
         }
     ) {
@@ -185,7 +186,7 @@ fun QuickAddBottomSheet(
                     },
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
-                    color = if (isDark) TextPrimaryDark else TextPrimaryLight
+                    color = swColors.textPrimary
                 )
 
                 Row(
@@ -197,7 +198,7 @@ fun QuickAddBottomSheet(
                             modifier = Modifier
                                 .size(48.dp)
                                 .clip(CircleShape)
-                                .background(Gold500)
+                                .background(swColors.primary)
                                 .clickable {
                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     onOpenVoiceEntry()
@@ -207,7 +208,7 @@ fun QuickAddBottomSheet(
                             Icon(
                                 imageVector = Icons.Default.Mic,
                                 contentDescription = "Speak transaction by voice",
-                                tint = Plum900,
+                                tint = swColors.onPrimary,
                                 modifier = Modifier.size(22.dp)
                             )
                         }
@@ -217,7 +218,7 @@ fun QuickAddBottomSheet(
                         Icon(
                             Icons.Default.Close,
                             contentDescription = "Close",
-                            tint = if (isDark) TextMutedDark else TextMutedLight
+                            tint = swColors.textMuted
                         )
                     }
                 }
@@ -252,7 +253,7 @@ fun QuickAddBottomSheet(
                         text = currencySymbol,
                         fontSize = 32.sp,
                         fontWeight = FontWeight.Black,
-                        color = if (isIncome) IncomeEmerald else ExpenseRose
+                        color = if (isIncome) swColors.income else swColors.expense
                     )
                     Spacer(modifier = Modifier.width(10.dp))
                     OutlinedTextField(
@@ -277,14 +278,14 @@ fun QuickAddBottomSheet(
                                 "0",
                                 fontSize = 32.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = if (isDark) TextTertiaryDark else TextTertiaryLight
+                                color = swColors.textDisabled
                             )
                         },
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedBorderColor = Color.Transparent,
                             unfocusedBorderColor = Color.Transparent,
-                            focusedTextColor = if (isDark) TextPrimaryDark else TextPrimaryLight,
-                            unfocusedTextColor = if (isDark) TextPrimaryDark else TextPrimaryLight
+                            focusedTextColor = swColors.textPrimary,
+                            unfocusedTextColor = swColors.textPrimary
                         ),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         textStyle = MaterialTheme.typography.headlineMedium.copy(
@@ -300,7 +301,7 @@ fun QuickAddBottomSheet(
             amountError?.let { err ->
                 Text(
                     text = err,
-                    color = ExpenseRoseLuminous,
+                    color = swColors.expense,
                     style = MaterialTheme.typography.bodySmall,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.padding(horizontal = 4.dp)
@@ -313,8 +314,8 @@ fun QuickAddBottomSheet(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 listOf(100, 200, 500, 1000).forEach { value ->
-                    val fill = if (isDark) GlassFillDark else GlassFillLight
-                    val border = if (isDark) DarkGlassBorderBrush else LightGlassBorderBrush
+                    val fill = swColors.glassFill
+                    val border = swColors.glassBorderBrush
 
                     Box(
                         modifier = Modifier
@@ -340,7 +341,7 @@ fun QuickAddBottomSheet(
                             text = "+$currencySymbol$value",
                             style = MaterialTheme.typography.bodySmall,
                             fontWeight = FontWeight.Bold,
-                            color = if (isDark) TextPrimaryDark else TextPrimaryLight
+                            color = swColors.textPrimary
                         )
                     }
                 }
@@ -356,12 +357,12 @@ fun QuickAddBottomSheet(
                     text = "Category",
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.SemiBold,
-                    color = if (isDark) TextMutedDark else TextMutedLight
+                    color = swColors.textMuted
                 )
                 Text(
                     text = "${filteredCategories.size} available",
                     style = MaterialTheme.typography.labelSmall,
-                    color = if (isDark) TextTertiaryDark else TextTertiaryLight
+                    color = swColors.textDisabled
                 )
             }
 
@@ -371,8 +372,8 @@ fun QuickAddBottomSheet(
             ) {
                 // Inline (+) Add New Category chip
                 item {
-                    val addChipBorder = if (isDark) AppleIndigoLight.copy(alpha = 0.6f) else AppleIndigo.copy(alpha = 0.5f)
-                    val addChipBg = if (isDark) AppleIndigo.copy(alpha = 0.2f) else AppleIndigo.copy(alpha = 0.08f)
+                    val addChipBorder = swColors.accent.copy(alpha = 0.6f)
+                    val addChipBg = swColors.primary.copy(alpha = 0.14f)
 
                     Box(
                         modifier = Modifier
@@ -392,14 +393,14 @@ fun QuickAddBottomSheet(
                             Icon(
                                 Icons.Default.Add,
                                 contentDescription = "Add Category",
-                                tint = if (isDark) AppleIndigoLight else AppleIndigo,
+                                tint = swColors.accent,
                                 modifier = Modifier.size(18.dp)
                             )
                             Text(
                                 text = "New",
                                 style = MaterialTheme.typography.bodySmall,
                                 fontWeight = FontWeight.Bold,
-                                color = if (isDark) AppleIndigoLight else AppleIndigo
+                                color = swColors.accent
                             )
                         }
                     }
@@ -409,14 +410,14 @@ fun QuickAddBottomSheet(
                 items(filteredCategories, key = { it.id }) { cat ->
                     val isSelected = cat.id == selectedCategoryId
                     val chipFill = if (isSelected) {
-                        if (isDark) AppleIndigo.copy(alpha = 0.35f) else AppleIndigo.copy(alpha = 0.15f)
+                        swColors.primary.copy(alpha = 0.24f)
                     } else {
-                        if (isDark) GlassFillDark else GlassFillLight
+                        swColors.glassFill
                     }
                     val chipBorder = if (isSelected) {
-                        if (isDark) AppleIndigoLight else AppleIndigo
+                        swColors.accent
                     } else {
-                        if (isDark) Color(0x33FFFFFF) else Color(0x2E0F172A)
+                        swColors.surfaceBorder
                     }
 
                     Box(
@@ -443,11 +444,7 @@ fun QuickAddBottomSheet(
                                 text = cat.name,
                                 style = MaterialTheme.typography.bodySmall,
                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                color = if (isSelected) {
-                                    if (isDark) AppleIndigoLight else AppleIndigo
-                                } else {
-                                    if (isDark) TextPrimaryDark else TextPrimaryLight
-                                }
+                                color = if (isSelected) swColors.accent else swColors.textPrimary
                             )
                         }
                     }
@@ -465,7 +462,7 @@ fun QuickAddBottomSheet(
                         text = "Date",
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.SemiBold,
-                        color = if (isDark) TextMutedDark else TextMutedLight
+                        color = swColors.textMuted
                     )
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -478,12 +475,12 @@ fun QuickAddBottomSheet(
                                 .weight(1f)
                                 .clip(RoundedCornerShape(11.dp))
                                 .background(
-                                    if (isToday) (if (isDark) AppleIndigoLight else AppleIndigo) else (if (isDark) GlassFillDark else GlassFillLight),
+                                    if (isToday) swColors.primary else swColors.glassFill,
                                     RoundedCornerShape(11.dp)
                                 )
                                 .border(
                                     1.dp,
-                                    if (isToday) SolidColor(if (isDark) AppleIndigoLight else AppleIndigo) else (if (isDark) DarkGlassBorderBrush else LightGlassBorderBrush),
+                                    if (isToday) SolidColor(swColors.primary) else swColors.glassBorderBrush,
                                     RoundedCornerShape(11.dp)
                                 )
                                 .clickable {
@@ -497,7 +494,7 @@ fun QuickAddBottomSheet(
                                 text = "Today",
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = if (isToday) Color.White else (if (isDark) TextPrimaryDark else TextPrimaryLight)
+                                color = if (isToday) swColors.onPrimary else swColors.textPrimary
                             )
                         }
 
@@ -508,12 +505,12 @@ fun QuickAddBottomSheet(
                                 .weight(1f)
                                 .clip(RoundedCornerShape(11.dp))
                                 .background(
-                                    if (isYday) (if (isDark) AppleIndigoLight else AppleIndigo) else (if (isDark) GlassFillDark else GlassFillLight),
+                                    if (isYday) swColors.primary else swColors.glassFill,
                                     RoundedCornerShape(11.dp)
                                 )
                                 .border(
                                     1.dp,
-                                    if (isYday) SolidColor(if (isDark) AppleIndigoLight else AppleIndigo) else (if (isDark) DarkGlassBorderBrush else LightGlassBorderBrush),
+                                    if (isYday) SolidColor(swColors.primary) else swColors.glassBorderBrush,
                                     RoundedCornerShape(11.dp)
                                 )
                                 .clickable {
@@ -527,7 +524,7 @@ fun QuickAddBottomSheet(
                                 text = "Y'day",
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = if (isYday) Color.White else (if (isDark) TextPrimaryDark else TextPrimaryLight)
+                                color = if (isYday) swColors.onPrimary else swColors.textPrimary
                             )
                         }
 
@@ -538,12 +535,12 @@ fun QuickAddBottomSheet(
                                 .weight(1.3f)
                                 .clip(RoundedCornerShape(11.dp))
                                 .background(
-                                    if (isCustomDate) (if (isDark) AppleIndigoLight else AppleIndigo) else (if (isDark) GlassFillDark else GlassFillLight),
+                                    if (isCustomDate) swColors.primary else swColors.glassFill,
                                     RoundedCornerShape(11.dp)
                                 )
                                 .border(
                                     1.dp,
-                                    if (isCustomDate) SolidColor(if (isDark) AppleIndigoLight else AppleIndigo) else (if (isDark) DarkGlassBorderBrush else LightGlassBorderBrush),
+                                    if (isCustomDate) SolidColor(swColors.primary) else swColors.glassBorderBrush,
                                     RoundedCornerShape(11.dp)
                                 )
                                 .clickable {
@@ -576,14 +573,14 @@ fun QuickAddBottomSheet(
                                 Icon(
                                     Icons.Default.CalendarMonth,
                                     contentDescription = "Pick Date",
-                                    tint = if (isCustomDate) Color.White else (if (isDark) AppleIndigoLight else AppleIndigo),
+                                    tint = if (isCustomDate) swColors.onPrimary else swColors.accent,
                                     modifier = Modifier.size(13.dp)
                                 )
                                 Text(
                                     text = if (isCustomDate) formattedDateDisplay else "Edit Date",
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = if (isCustomDate) Color.White else (if (isDark) TextPrimaryDark else TextPrimaryLight),
+                                    color = if (isCustomDate) swColors.onPrimary else swColors.textPrimary,
                                     maxLines = 1
                                 )
                             }
@@ -597,7 +594,7 @@ fun QuickAddBottomSheet(
                         text = "Payment Method",
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.SemiBold,
-                        color = if (isDark) TextMutedDark else TextMutedLight
+                        color = swColors.textMuted
                     )
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -605,11 +602,7 @@ fun QuickAddBottomSheet(
                     ) {
                         paymentMethods.forEach { (key, label) ->
                             val isSelected = selectedPaymentMethod == key
-                            val fill = if (isSelected) {
-                                if (isDark) AppleIndigoLight else AppleIndigo
-                            } else {
-                                if (isDark) GlassFillDark else GlassFillLight
-                            }
+                            val fill = if (isSelected) swColors.primary else swColors.glassFill
 
                             Box(
                                 modifier = Modifier
@@ -618,7 +611,7 @@ fun QuickAddBottomSheet(
                                     .background(fill, RoundedCornerShape(10.dp))
                                     .border(
                                         1.dp,
-                                        if (isSelected) SolidColor(if (isDark) AppleIndigoLight else AppleIndigo) else (if (isDark) DarkGlassBorderBrush else LightGlassBorderBrush),
+                                        if (isSelected) SolidColor(swColors.primary) else swColors.glassBorderBrush,
                                         RoundedCornerShape(10.dp)
                                     )
                                     .clickable {
@@ -632,7 +625,7 @@ fun QuickAddBottomSheet(
                                     text = label,
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = if (isSelected) Color.White else if (isDark) TextPrimaryDark else TextPrimaryLight
+                                    color = if (isSelected) swColors.onPrimary else swColors.textPrimary
                                 )
                             }
                         }
@@ -647,17 +640,17 @@ fun QuickAddBottomSheet(
                 placeholder = {
                     Text(
                         "Note (e.g. Starbucks, Groceries, Client Dinner)",
-                        color = if (isDark) TextTertiaryDark else TextTertiaryLight
+                        color = swColors.textDisabled
                     )
                 },
                 shape = RoundedCornerShape(16.dp),
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedContainerColor = if (isDark) Color(0x1AFFFFFF) else Color(0x52FFFFFF),
-                    unfocusedContainerColor = if (isDark) Color(0x0FFFFFFF) else Color(0x33FFFFFF),
-                    focusedBorderColor = if (isDark) AppleIndigoLight else AppleIndigo,
-                    unfocusedBorderColor = if (isDark) Color(0x33FFFFFF) else Color(0x2E0F172A),
-                    focusedTextColor = if (isDark) TextPrimaryDark else TextPrimaryLight,
-                    unfocusedTextColor = if (isDark) TextPrimaryDark else TextPrimaryLight
+                    focusedContainerColor = swColors.inputFill,
+                    unfocusedContainerColor = swColors.inputFill,
+                    focusedBorderColor = swColors.accent,
+                    unfocusedBorderColor = swColors.inputBorder,
+                    focusedTextColor = swColors.textPrimary,
+                    unfocusedTextColor = swColors.textPrimary
                 ),
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true
@@ -670,7 +663,7 @@ fun QuickAddBottomSheet(
                         text = "Link to Trip (Optional)",
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.SemiBold,
-                        color = if (isDark) TextMutedDark else TextMutedLight
+                        color = swColors.textMuted
                     )
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         item {
@@ -679,12 +672,12 @@ fun QuickAddBottomSheet(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(12.dp))
                                     .background(
-                                        if (noneSelected) (if (isDark) AppleIndigoLight else AppleIndigo) else (if (isDark) GlassFillDark else GlassFillLight),
+                                        if (noneSelected) swColors.primary else swColors.glassFill,
                                         RoundedCornerShape(12.dp)
                                     )
                                     .border(
                                         1.dp,
-                                        if (noneSelected) SolidColor(if (isDark) AppleIndigoLight else AppleIndigo) else (if (isDark) DarkGlassBorderBrush else LightGlassBorderBrush),
+                                        if (noneSelected) SolidColor(swColors.primary) else swColors.glassBorderBrush,
                                         RoundedCornerShape(12.dp)
                                     )
                                     .clickable { selectedTripId = null }
@@ -694,7 +687,7 @@ fun QuickAddBottomSheet(
                                     text = "No Trip",
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = if (noneSelected) Plum900 else if (isDark) TextPrimaryDark else TextPrimaryLight
+                                    color = if (noneSelected) swColors.onPrimary else swColors.textPrimary
                                 )
                             }
                         }
@@ -704,12 +697,12 @@ fun QuickAddBottomSheet(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(12.dp))
                                     .background(
-                                        if (isSelected) (if (isDark) AppleIndigoLight else AppleIndigo) else (if (isDark) GlassFillDark else GlassFillLight),
+                                        if (isSelected) swColors.primary else swColors.glassFill,
                                         RoundedCornerShape(12.dp)
                                     )
                                     .border(
                                         1.dp,
-                                        if (isSelected) SolidColor(if (isDark) AppleIndigoLight else AppleIndigo) else (if (isDark) DarkGlassBorderBrush else LightGlassBorderBrush),
+                                        if (isSelected) SolidColor(swColors.primary) else swColors.glassBorderBrush,
                                         RoundedCornerShape(12.dp)
                                     )
                                     .clickable { selectedTripId = if (isSelected) null else trip.id }
@@ -719,7 +712,7 @@ fun QuickAddBottomSheet(
                                     text = trip.destination,
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = if (isSelected) Plum900 else if (isDark) TextPrimaryDark else TextPrimaryLight
+                                    color = if (isSelected) swColors.onPrimary else swColors.textPrimary
                                 )
                             }
                         }

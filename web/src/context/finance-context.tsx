@@ -317,6 +317,25 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
     };
   }, [supabase]);
 
+  // Best-effort sync of theme changes to Supabase profiles (if table/columns exist)
+  useEffect(() => {
+    const onThemeChanged = async (ev: Event) => {
+      if (!isSupabaseConfigured() || !user?.id) return;
+      const detail = (ev as CustomEvent<{ ui_theme?: string; ui_mode?: string }>).detail;
+      if (!detail || (!detail.ui_theme && !detail.ui_mode)) return;
+      try {
+        const patch: Record<string, string> = {};
+        if (detail.ui_theme) patch.ui_theme = detail.ui_theme;
+        if (detail.ui_mode) patch.ui_mode = detail.ui_mode;
+        await supabase.from('profiles').update(patch).eq('id', user.id);
+      } catch (_) {
+        // Ignore if profiles table or columns do not exist; local choice stays active.
+      }
+    };
+    window.addEventListener('spendwise-theme-changed', onThemeChanged);
+    return () => window.removeEventListener('spendwise-theme-changed', onThemeChanged);
+  }, [supabase, user]);
+
   // 2. Fetch Data from Supabase
   const fetchRemoteData = useCallback(async (userId: string) => {
     setIsLoading(true);
@@ -357,6 +376,34 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
       if (alertLogsRes.data) setBudgetAlertLogs(deduplicateById(alertLogsRes.data as BudgetAlertLog[]));
       if (loansRes.data) setLoans(deduplicateById(loansRes.data as Loan[]));
       if (loanPaysRes.data) setLoanPayments(deduplicateById(loanPaysRes.data as LoanPayment[]));
+
+      // Optional best-effort sync of user UI theme & mode from profiles if present
+      try {
+        const authUid = user?.id || (userId.includes('@') ? null : userId);
+        if (authUid) {
+          const { data: profData, error: profErr } = await supabase
+            .from('profiles')
+            .select('ui_theme, ui_mode')
+            .eq('id', authUid)
+            .maybeSingle();
+          if (!profErr && profData) {
+            const hasLocalTheme = Boolean(localStorage.getItem('spendwise_ui_theme'));
+            const hasLocalMode = Boolean(localStorage.getItem('spendwise_ui_mode'));
+            if ((!hasLocalTheme && profData.ui_theme) || (!hasLocalMode && profData.ui_mode)) {
+              window.dispatchEvent(
+                new CustomEvent('spendwise-theme-remote-sync', {
+                  detail: {
+                    ui_theme: hasLocalTheme ? undefined : profData.ui_theme,
+                    ui_mode: hasLocalMode ? undefined : profData.ui_mode,
+                  },
+                })
+              );
+            }
+          }
+        }
+      } catch (_) {
+        // Optional profiles columns may not exist yet; local choice remains authoritative.
+      }
     } catch (e) {
       console.error('Failed to load remote Supabase data', e);
     } finally {

@@ -6,6 +6,7 @@ import { Modal } from './ui/modal';
 import { CategoryIcon } from './category-icon';
 import { VoiceEntryModal, VoiceMicTrigger } from './voice-entry-modal';
 import { TransactionType, PaymentMethod, Transaction } from '@/types/database';
+import { CATEGORY_SWATCH_COLORS } from '@/lib/themes';
 import { Calendar, CreditCard, Tag, Plane, Plus } from 'lucide-react';
 
 interface QuickAddModalProps {
@@ -157,7 +158,7 @@ export function QuickAddModal({
     >
       <form onSubmit={handleSubmit} className="space-y-6">
         {!editingTransaction && (
-          <div className="flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-2xl bg-secondary/45 border border-[#D4AF6A]/30">
+          <div className="flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-2xl bg-secondary/45 border border-accent/30">
             <div>
               <p className="text-xs font-bold text-foreground">Quick Voice Entry</p>
               <p className="text-[11px] text-muted-foreground">Speak amount, category, date &amp; payment, or fill below</p>
@@ -172,7 +173,7 @@ export function QuickAddModal({
           </div>
         )}
         {formError && (
-          <div className="p-3 rounded-xl bg-rose-500/15 border border-rose-500/40 text-rose-400 text-xs font-semibold">
+          <div className="p-3 rounded-xl bg-expense/15 border border-expense/40 text-expense text-xs font-semibold">
             {formError}
           </div>
         )}
@@ -187,7 +188,7 @@ export function QuickAddModal({
             }}
             className={`py-2 text-xs font-bold rounded-xl transition-all ${
               type === 'expense'
-                ? 'bg-rose-500 text-white shadow-sm'
+                ? 'bg-expense text-on-primary shadow-sm'
                 : 'text-muted-foreground hover:text-foreground'
             }`}
           >
@@ -202,7 +203,7 @@ export function QuickAddModal({
             }}
             className={`py-2 text-xs font-bold rounded-xl transition-all ${
               type === 'income'
-                ? 'bg-emerald-500 text-white shadow-sm'
+                ? 'bg-income text-on-primary shadow-sm'
                 : 'text-muted-foreground hover:text-foreground'
             }`}
           >
@@ -262,7 +263,7 @@ export function QuickAddModal({
                       name: name.trim(),
                       type,
                       icon: type === 'income' ? 'DollarSign' : 'Tag',
-                      color: type === 'income' ? '#10B981' : '#5B4BE8'
+                      color: type === 'income' ? CATEGORY_SWATCH_COLORS[1] : CATEGORY_SWATCH_COLORS[0]
                     });
                     if (newCat?.id) setCategoryId(newCat.id);
                   } catch (e) {

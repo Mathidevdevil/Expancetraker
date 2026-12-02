@@ -104,7 +104,7 @@ export default function TransactionsPage() {
             onClick={() => setIsExportModalOpen(true)}
             className="px-4 py-2.5 rounded-2xl bg-secondary hover:bg-secondary/80 text-foreground text-xs font-semibold flex items-center gap-2 border border-border transition-colors"
           >
-            <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-500" />
+            <FileSpreadsheet className="w-3.5 h-3.5 text-income" />
             <span>Export (Excel / CSV)</span>
           </button>
           <button
@@ -127,13 +127,13 @@ export default function TransactionsPage() {
         </div>
         <div className="p-4 rounded-2xl fintech-card space-y-1">
           <span className="text-xs font-medium text-muted-foreground">Filtered Inflow</span>
-          <p className="text-xl font-bold text-emerald-500 tabular-nums">
+          <p className="text-xl font-bold text-income tabular-nums">
             +{formatCurrency(totalFilteredIncome, currency.symbol, false)}
           </p>
         </div>
         <div className="p-4 rounded-2xl fintech-card space-y-1 col-span-2 sm:col-span-1">
           <span className="text-xs font-medium text-muted-foreground">Filtered Outflow</span>
-          <p className="text-xl font-bold text-rose-500 tabular-nums">
+          <p className="text-xl font-bold text-expense tabular-nums">
             {totalFilteredExpense > 0 ? '-' : ''}
             {formatCurrency(totalFilteredExpense, currency.symbol, false)}
           </p>
@@ -171,9 +171,9 @@ export default function TransactionsPage() {
               className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold capitalize transition-colors ${
                 selectedType === type
                   ? type === 'expense'
-                    ? 'bg-rose-500 text-white'
+                    ? 'bg-expense text-on-primary'
                     : type === 'income'
-                    ? 'bg-emerald-500 text-white'
+                    ? 'bg-income text-on-primary'
                     : 'bg-primary text-primary-foreground'
                   : 'bg-secondary text-muted-foreground hover:text-foreground'
               }`}
@@ -247,7 +247,7 @@ export default function TransactionsPage() {
                       <div className="flex items-center gap-3.5">
                         <CategoryIcon
                           icon={cat?.icon || 'Tag'}
-                          color={cat?.color || '#6366F1'}
+                          color={cat?.color}
                           size={40}
                         />
                         <div>
@@ -264,7 +264,7 @@ export default function TransactionsPage() {
                       <div className="flex items-center gap-4">
                         <div
                           className={`text-sm font-bold tabular-nums ${
-                            isIncome ? 'text-emerald-500' : 'text-foreground'
+                            isIncome ? 'text-income' : 'text-foreground'
                           }`}
                         >
                           {isIncome ? '+' : '-'}
@@ -288,7 +288,7 @@ export default function TransactionsPage() {
                             type="button"
                             onClick={() => deleteTransaction(tx.id)}
                             aria-label="Delete transaction"
-                            className="p-2 rounded-xl text-muted-foreground hover:bg-rose-500/10 hover:text-rose-500 transition-colors"
+                            className="p-2 rounded-xl text-muted-foreground hover:bg-expense/10 hover:text-expense transition-colors"
                             title="Delete"
                           >
                             <Trash2 className="w-4 h-4" />

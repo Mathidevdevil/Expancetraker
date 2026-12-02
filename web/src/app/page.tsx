@@ -3,6 +3,7 @@
 import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useFinance } from '@/context/finance-context';
+import { useSpendwiseTheme } from '@/components/theme-provider';
 import { formatCurrency, formatFriendlyDate, formatDate } from '@/lib/utils';
 import {
   computeDashboardSummary,
@@ -33,6 +34,7 @@ import {
 
 export default function DashboardPage() {
   const { transactions, categories, budgets, trips, loans, loanPayments, currency, userProfile } = useFinance();
+  const { chartColors } = useSpendwiseTheme();
   const [isEditProfileOpen, setIsEditProfileOpen] = useState(false);
   const [isVoiceOpen, setIsVoiceOpen] = useState(false);
   const [isManualQuickAddOpen, setIsManualQuickAddOpen] = useState(false);
@@ -130,7 +132,7 @@ export default function DashboardPage() {
           />
 
           <div className="px-3.5 py-1.5 rounded-full bg-secondary/80 border border-border text-xs font-semibold text-muted-foreground flex items-center gap-2">
-            <ShieldCheck className="w-4 h-4 text-emerald-500" />
+            <ShieldCheck className="w-4 h-4 text-income" />
             <span>Supabase RLS Active</span>
           </div>
 
@@ -179,8 +181,8 @@ export default function DashboardPage() {
               <span
                 className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-bold ${
                   isPositiveNet
-                    ? 'bg-emerald-500/10 text-emerald-500 border border-emerald-500/20'
-                    : 'bg-rose-500/10 text-rose-500 border border-rose-500/20'
+                    ? 'bg-income/10 text-income border border-income/25'
+                    : 'bg-expense/10 text-expense border border-expense/25'
                 }`}
               >
                 {isPositiveNet ? (
@@ -219,14 +221,14 @@ export default function DashboardPage() {
             <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
               Monthly Inflow
             </span>
-            <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.5)]" />
+            <span className="w-2.5 h-2.5 rounded-full bg-income" />
           </div>
-          <div className="text-2xl sm:text-3xl font-bold text-emerald-500 tabular-nums">
+          <div className="text-2xl sm:text-3xl font-bold text-income tabular-nums">
             +{formatCurrency(monthlyIncome, currency.symbol)}
           </div>
           {/* Smooth SVG Sparkline */}
           <div className="h-8 w-full pt-1">
-            <svg viewBox="0 0 100 25" className="w-full h-full stroke-emerald-500 fill-none" preserveAspectRatio="none">
+            <svg viewBox="0 0 100 25" className="w-full h-full stroke-income fill-none" preserveAspectRatio="none">
               <path
                 d="M0,20 Q15,18 25,22 T50,12 T75,8 T100,2"
                 strokeWidth="2.5"
@@ -242,15 +244,15 @@ export default function DashboardPage() {
             <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
               Monthly Outflow
             </span>
-            <span className="w-2.5 h-2.5 rounded-full bg-rose-500 shadow-[0_0_8px_rgba(244,63,94,0.5)]" />
+            <span className="w-2.5 h-2.5 rounded-full bg-expense" />
           </div>
-          <div className="text-2xl sm:text-3xl font-bold text-rose-500 tabular-nums">
+          <div className="text-2xl sm:text-3xl font-bold text-expense tabular-nums">
             {monthlyExpense > 0 ? '-' : ''}
             {formatCurrency(monthlyExpense, currency.symbol)}
           </div>
           {/* Smooth SVG Sparkline */}
           <div className="h-8 w-full pt-1">
-            <svg viewBox="0 0 100 25" className="w-full h-full stroke-rose-500 fill-none" preserveAspectRatio="none">
+            <svg viewBox="0 0 100 25" className="w-full h-full stroke-expense fill-none" preserveAspectRatio="none">
               <path
                 d="M0,5 Q20,10 35,6 T65,18 T85,15 T100,23"
                 strokeWidth="2.5"
@@ -285,11 +287,11 @@ export default function DashboardPage() {
           >
             <div className="flex items-center justify-between gap-4">
               <div className="flex items-center gap-3.5 min-w-0">
-                <div className="w-11 h-11 rounded-2xl bg-[#D4AF6A]/15 text-[#D4AF6A] flex items-center justify-center shrink-0">
+                <div className="w-11 h-11 rounded-2xl bg-primary/15 text-accent flex items-center justify-center shrink-0">
                   <Landmark className="w-5 h-5" />
                 </div>
                 <div className="min-w-0">
-                  <p className="text-xs font-bold uppercase tracking-wider text-[#D4AF6A]">
+                  <p className="text-xs font-bold uppercase tracking-wider text-accent">
                     Loans & EMI
                   </p>
                   <p className="text-sm font-semibold text-foreground truncate">
@@ -307,8 +309,8 @@ export default function DashboardPage() {
       {budgetSummary.items.length > 0 && (() => {
         const isOver = budgetSummary.totalOverAmount > 0;
         const pct = budgetSummary.overallPercent;
-        const barColor = isOver || pct >= 100 ? 'bg-rose-500' : pct >= 80 ? 'bg-amber-500' : 'bg-emerald-500';
-        const statusColor = isOver || pct >= 100 ? 'text-rose-500' : pct >= 80 ? 'text-amber-500' : 'text-emerald-500';
+        const barColor = isOver || pct >= 100 ? 'bg-expense' : pct >= 80 ? 'bg-warning' : 'bg-income';
+        const statusColor = isOver || pct >= 100 ? 'text-expense' : pct >= 80 ? 'text-warning' : 'text-income';
 
         return (
           <Link
@@ -318,7 +320,7 @@ export default function DashboardPage() {
           >
             <div className="flex items-center justify-between gap-4">
               <div className="flex items-center gap-3 min-w-0">
-                <div className="w-10 h-10 rounded-2xl bg-primary/15 text-primary flex items-center justify-center shrink-0">
+                <div className="w-10 h-10 rounded-2xl bg-primary/15 text-accent flex items-center justify-center shrink-0">
                   <PieChart className="w-5 h-5" />
                 </div>
                 <div className="min-w-0">
@@ -351,8 +353,8 @@ export default function DashboardPage() {
                     key={alert.id}
                     className={`px-2.5 py-1 rounded-xl text-[11px] font-bold border ${
                       alert.isOver
-                        ? 'bg-rose-500/10 text-rose-500 border-rose-500/20'
-                        : 'bg-amber-500/10 text-amber-500 border-amber-500/20'
+                        ? 'bg-expense/10 text-expense border-expense/25'
+                        : 'bg-warning/10 text-warning border-warning/25'
                     }`}
                   >
                     {alert.categoryName}:{' '}
@@ -391,13 +393,15 @@ export default function DashboardPage() {
             <div className="space-y-4">
               {/* Donut representation & bars */}
               <div className="space-y-3">
-                {categorySpending.slice(0, 5).map((cat) => (
+                {categorySpending.slice(0, 5).map((cat, idx) => {
+                  const seriesColor = chartColors[idx % chartColors.length];
+                  return (
                   <div key={cat.id} className="space-y-1.5">
                     <div className="flex items-center justify-between text-xs">
                       <div className="flex items-center gap-2 font-medium text-foreground">
                         <span
                           className="w-2.5 h-2.5 rounded-full shrink-0"
-                          style={{ backgroundColor: cat.color }}
+                          style={{ backgroundColor: seriesColor }}
                         />
                         <span>{cat.name}</span>
                       </div>
@@ -414,12 +418,13 @@ export default function DashboardPage() {
                         className="h-full rounded-full transition-all duration-500"
                         style={{
                           width: `${Math.min(cat.percentage, 100)}%`,
-                          backgroundColor: cat.color,
+                          backgroundColor: seriesColor,
                         }}
                       />
                     </div>
                   </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
           )}
@@ -534,7 +539,7 @@ export default function DashboardPage() {
                         <div className="flex items-center gap-3.5">
                           <CategoryIcon
                             icon={cat?.icon || 'Tag'}
-                            color={cat?.color || '#6366F1'}
+                            color={cat?.color}
                             size={40}
                           />
                           <div>
@@ -550,7 +555,7 @@ export default function DashboardPage() {
                         <div className="flex items-center gap-2.5">
                           <div
                             className={`text-sm font-bold tabular-nums ${
-                              isIncome ? 'text-emerald-500' : 'text-foreground'
+                              isIncome ? 'text-income' : 'text-foreground'
                             }`}
                           >
                             {isIncome ? '+' : '-'}

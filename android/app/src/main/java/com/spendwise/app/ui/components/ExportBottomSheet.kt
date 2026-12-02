@@ -26,9 +26,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.spendwise.app.data.model.TransactionWithDetails
-import com.spendwise.app.ui.theme.AppleIndigo
-import com.spendwise.app.ui.theme.AppleIndigoLight
 import com.spendwise.app.ui.theme.SfPro
+import com.spendwise.app.ui.theme.spendwiseColors
 import com.spendwise.app.util.ExportFilterMode
 import com.spendwise.app.util.ExportFormat
 import com.spendwise.app.util.ReportExportManager
@@ -107,11 +106,12 @@ fun ExportBottomSheet(
         (currentYear downTo currentYear - 4).toList()
     }
 
+    val swColors = MaterialTheme.spendwiseColors
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = modalBottomSheetState,
         shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
-        containerColor = if (isDark) Color(0xFF131520) else Color.White,
+        containerColor = swColors.solidSurface,
         dragHandle = {
             Box(
                 modifier = Modifier
@@ -119,7 +119,7 @@ fun ExportBottomSheet(
                     .width(42.dp)
                     .height(4.dp)
                     .clip(CircleShape)
-                    .background(if (isDark) Color.White.copy(alpha = 0.2f) else Color.Black.copy(alpha = 0.2f))
+                    .background(swColors.surfaceBorder)
             )
         }
     ) {
@@ -131,7 +131,7 @@ fun ExportBottomSheet(
                 .verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // Header icon badge (Excel Green / Indigo gradient)
+            // Header icon badge
             Box(
                 modifier = Modifier
                     .size(60.dp)
@@ -139,9 +139,8 @@ fun ExportBottomSheet(
                     .background(
                         Brush.linearGradient(
                             listOf(
-                                Color(0xFF107C41), // Microsoft Excel Green
-                                Color(0xFF1F8A70),
-                                Color(0xFF6366F1)
+                                swColors.income,
+                                swColors.primary
                             )
                         )
                     ),
@@ -150,7 +149,7 @@ fun ExportBottomSheet(
                 Icon(
                     imageVector = Icons.Default.Description,
                     contentDescription = null,
-                    tint = Color.White,
+                    tint = swColors.onPrimary,
                     modifier = Modifier.size(30.dp)
                 )
             }
@@ -162,7 +161,7 @@ fun ExportBottomSheet(
                 fontFamily = SfPro,
                 fontWeight = FontWeight.Bold,
                 fontSize = 20.sp,
-                color = if (isDark) Color.White else Color(0xFF0F172A)
+                color = swColors.textPrimary
             )
 
             Text(
@@ -170,7 +169,7 @@ fun ExportBottomSheet(
                 fontFamily = SfPro,
                 fontWeight = FontWeight.Normal,
                 fontSize = 13.sp,
-                color = if (isDark) Color.White.copy(alpha = 0.6f) else Color(0xFF64748B)
+                color = swColors.textMuted
             )
 
             Spacer(modifier = Modifier.height(20.dp))
@@ -182,7 +181,7 @@ fun ExportBottomSheet(
                 fontWeight = FontWeight.SemiBold,
                 fontSize = 11.sp,
                 letterSpacing = 1.sp,
-                color = if (isDark) AppleIndigoLight else AppleIndigo,
+                color = swColors.accent,
                 modifier = Modifier.align(Alignment.Start)
             )
 
@@ -192,7 +191,7 @@ fun ExportBottomSheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(16.dp))
-                    .background(if (isDark) Color(0xFF1C1F2E) else Color(0xFFF1F5F9))
+                    .background(swColors.inputFill)
                     .padding(4.dp),
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
@@ -209,9 +208,7 @@ fun ExportBottomSheet(
                             .weight(1f)
                             .clip(RoundedCornerShape(12.dp))
                             .background(
-                                if (isSelected) {
-                                    if (isDark) AppleIndigo else Color.White
-                                } else Color.Transparent
+                                if (isSelected) swColors.primary else Color.Transparent
                             )
                             .clickable { selectedMode = mode }
                             .padding(vertical = 10.dp),
@@ -222,11 +219,7 @@ fun ExportBottomSheet(
                             fontFamily = SfPro,
                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                             fontSize = 12.sp,
-                            color = if (isSelected) {
-                                if (isDark) Color.White else AppleIndigo
-                            } else {
-                                if (isDark) Color.White.copy(alpha = 0.6f) else Color(0xFF64748B)
-                            }
+                            color = if (isSelected) swColors.onPrimary else swColors.textMuted
                         )
                     }
                 }
@@ -244,7 +237,7 @@ fun ExportBottomSheet(
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 11.sp,
                         letterSpacing = 1.sp,
-                        color = if (isDark) Color.White.copy(alpha = 0.5f) else Color(0xFF64748B),
+                        color = swColors.textMuted,
                         modifier = Modifier.align(Alignment.Start)
                     )
                     Spacer(modifier = Modifier.height(6.dp))
@@ -259,7 +252,7 @@ fun ExportBottomSheet(
                             val isSelected = selectedMonth == monthNum
                             Surface(
                                 shape = RoundedCornerShape(12.dp),
-                                color = if (isSelected) AppleIndigo else if (isDark) Color(0xFF1E2235) else Color(0xFFE2E8F0),
+                                color = if (isSelected) swColors.primary else swColors.inputFill,
                                 modifier = Modifier.clickable { selectedMonth = monthNum }
                             ) {
                                 Text(
@@ -267,7 +260,7 @@ fun ExportBottomSheet(
                                     fontFamily = SfPro,
                                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                                     fontSize = 13.sp,
-                                    color = if (isSelected) Color.White else if (isDark) Color(0xFFE2E8F0) else Color(0xFF334155),
+                                    color = if (isSelected) swColors.onPrimary else swColors.textPrimary,
                                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
                                 )
                             }
@@ -283,7 +276,7 @@ fun ExportBottomSheet(
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 11.sp,
                         letterSpacing = 1.sp,
-                        color = if (isDark) Color.White.copy(alpha = 0.5f) else Color(0xFF64748B),
+                        color = swColors.textMuted,
                         modifier = Modifier.align(Alignment.Start)
                     )
                     Spacer(modifier = Modifier.height(6.dp))
@@ -295,7 +288,7 @@ fun ExportBottomSheet(
                             val isSelected = selectedYear == yr
                             Surface(
                                 shape = RoundedCornerShape(12.dp),
-                                color = if (isSelected) AppleIndigo else if (isDark) Color(0xFF1E2235) else Color(0xFFE2E8F0),
+                                color = if (isSelected) swColors.primary else swColors.inputFill,
                                 modifier = Modifier
                                     .weight(1f)
                                     .clickable { selectedYear = yr }
@@ -309,7 +302,7 @@ fun ExportBottomSheet(
                                         fontFamily = SfPro,
                                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                                         fontSize = 13.sp,
-                                        color = if (isSelected) Color.White else if (isDark) Color(0xFFE2E8F0) else Color(0xFF334155)
+                                        color = if (isSelected) swColors.onPrimary else swColors.textPrimary
                                     )
                                 }
                             }
@@ -324,7 +317,7 @@ fun ExportBottomSheet(
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 11.sp,
                         letterSpacing = 1.sp,
-                        color = if (isDark) Color.White.copy(alpha = 0.5f) else Color(0xFF64748B),
+                        color = swColors.textMuted,
                         modifier = Modifier.align(Alignment.Start)
                     )
                     Spacer(modifier = Modifier.height(6.dp))
@@ -336,7 +329,7 @@ fun ExportBottomSheet(
                             val isSelected = selectedYear == yr
                             Surface(
                                 shape = RoundedCornerShape(12.dp),
-                                color = if (isSelected) AppleIndigo else if (isDark) Color(0xFF1E2235) else Color(0xFFE2E8F0),
+                                color = if (isSelected) swColors.primary else swColors.inputFill,
                                 modifier = Modifier
                                     .weight(1f)
                                     .clickable { selectedYear = yr }
@@ -350,7 +343,7 @@ fun ExportBottomSheet(
                                         fontFamily = SfPro,
                                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                                         fontSize = 14.sp,
-                                        color = if (isSelected) Color.White else if (isDark) Color(0xFFE2E8F0) else Color(0xFF334155)
+                                        color = if (isSelected) swColors.onPrimary else swColors.textPrimary
                                     )
                                 }
                             }
@@ -400,7 +393,7 @@ fun ExportBottomSheet(
                 fontWeight = FontWeight.SemiBold,
                 fontSize = 11.sp,
                 letterSpacing = 1.sp,
-                color = if (isDark) AppleIndigoLight else AppleIndigo,
+                color = swColors.accent,
                 modifier = Modifier.align(Alignment.Start)
             )
 
@@ -414,11 +407,11 @@ fun ExportBottomSheet(
                 Surface(
                     shape = RoundedCornerShape(16.dp),
                     color = if (selectedFormat == ExportFormat.EXCEL) {
-                        Color(0xFF107C41).copy(alpha = if (isDark) 0.25f else 0.12f)
-                    } else if (isDark) Color(0xFF181B28) else Color(0xFFF8FAFC),
+                        swColors.income.copy(alpha = if (isDark) 0.22f else 0.12f)
+                    } else swColors.surface,
                     border = androidx.compose.foundation.BorderStroke(
                         1.5.dp,
-                        if (selectedFormat == ExportFormat.EXCEL) Color(0xFF107C41) else if (isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.08f)
+                        if (selectedFormat == ExportFormat.EXCEL) swColors.income else swColors.surfaceBorder
                     ),
                     modifier = Modifier
                         .weight(1f)
@@ -433,13 +426,13 @@ fun ExportBottomSheet(
                             modifier = Modifier
                                 .size(36.dp)
                                 .clip(RoundedCornerShape(10.dp))
-                                .background(Color(0xFF107C41)),
+                                .background(swColors.income),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 Icons.Default.TableChart,
                                 contentDescription = null,
-                                tint = Color.White,
+                                tint = swColors.onPrimary,
                                 modifier = Modifier.size(20.dp)
                             )
                         }
@@ -449,13 +442,13 @@ fun ExportBottomSheet(
                                 fontFamily = SfPro,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 13.sp,
-                                color = if (isDark) Color.White else Color(0xFF0F172A)
+                                color = swColors.textPrimary
                             )
                             Text(
                                 text = ".xlsx (Workbook)",
                                 fontFamily = SfPro,
                                 fontSize = 11.sp,
-                                color = Color(0xFF107C41),
+                                color = swColors.income,
                                 fontWeight = FontWeight.SemiBold
                             )
                         }
@@ -466,11 +459,11 @@ fun ExportBottomSheet(
                 Surface(
                     shape = RoundedCornerShape(16.dp),
                     color = if (selectedFormat == ExportFormat.CSV) {
-                        AppleIndigo.copy(alpha = if (isDark) 0.25f else 0.12f)
-                    } else if (isDark) Color(0xFF181B28) else Color(0xFFF8FAFC),
+                        swColors.primary.copy(alpha = if (isDark) 0.22f else 0.12f)
+                    } else swColors.surface,
                     border = androidx.compose.foundation.BorderStroke(
                         1.5.dp,
-                        if (selectedFormat == ExportFormat.CSV) AppleIndigo else if (isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.08f)
+                        if (selectedFormat == ExportFormat.CSV) swColors.primary else swColors.surfaceBorder
                     ),
                     modifier = Modifier
                         .weight(1f)
@@ -485,13 +478,13 @@ fun ExportBottomSheet(
                             modifier = Modifier
                                 .size(36.dp)
                                 .clip(RoundedCornerShape(10.dp))
-                                .background(AppleIndigo),
+                                .background(swColors.primary),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 Icons.Default.InsertDriveFile,
                                 contentDescription = null,
-                                tint = Color.White,
+                                tint = swColors.onPrimary,
                                 modifier = Modifier.size(20.dp)
                             )
                         }
@@ -501,13 +494,13 @@ fun ExportBottomSheet(
                                 fontFamily = SfPro,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 13.sp,
-                                color = if (isDark) Color.White else Color(0xFF0F172A)
+                                color = swColors.textPrimary
                             )
                             Text(
                                 text = ".csv (Universal)",
                                 fontFamily = SfPro,
                                 fontSize = 11.sp,
-                                color = if (isDark) AppleIndigoLight else AppleIndigo,
+                                color = swColors.accent,
                                 fontWeight = FontWeight.SemiBold
                             )
                         }
@@ -520,10 +513,10 @@ fun ExportBottomSheet(
             // 4. Live Report Summary Preview Card
             Surface(
                 shape = RoundedCornerShape(20.dp),
-                color = if (isDark) Color(0xFF1A1D2B) else Color(0xFFF1F5F9),
+                color = swColors.surface,
                 border = androidx.compose.foundation.BorderStroke(
                     1.dp,
-                    if (isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.06f)
+                    swColors.surfaceBorder
                 ),
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -538,14 +531,14 @@ fun ExportBottomSheet(
                             fontFamily = SfPro,
                             fontWeight = FontWeight.Bold,
                             fontSize = 14.sp,
-                            color = if (isDark) Color.White else Color(0xFF0F172A)
+                            color = swColors.textPrimary
                         )
                         Text(
                             text = "${filteredTransactions.size} transactions",
                             fontFamily = SfPro,
                             fontWeight = FontWeight.SemiBold,
                             fontSize = 12.sp,
-                            color = if (filteredTransactions.isNotEmpty()) Color(0xFF10B981) else Color(0xFFEF4444)
+                            color = if (filteredTransactions.isNotEmpty()) swColors.income else swColors.expense
                         )
                     }
 
@@ -556,20 +549,20 @@ fun ExportBottomSheet(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Column {
-                            Text("Inflow", fontSize = 11.sp, color = if (isDark) Color.White.copy(alpha = 0.5f) else Color(0xFF64748B))
-                            Text("+$currencySymbol${totalIncome.toInt()}", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color(0xFF10B981))
+                            Text("Inflow", fontSize = 11.sp, color = swColors.textMuted)
+                            Text("+$currencySymbol${totalIncome.toInt()}", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = swColors.income)
                         }
                         Column {
-                            Text("Outflow", fontSize = 11.sp, color = if (isDark) Color.White.copy(alpha = 0.5f) else Color(0xFF64748B))
-                            Text("-$currencySymbol${totalExpense.toInt()}", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color(0xFFEF4444))
+                            Text("Outflow", fontSize = 11.sp, color = swColors.textMuted)
+                            Text("-$currencySymbol${totalExpense.toInt()}", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = swColors.expense)
                         }
                         Column {
-                            Text("Net Balance", fontSize = 11.sp, color = if (isDark) Color.White.copy(alpha = 0.5f) else Color(0xFF64748B))
+                            Text("Net Balance", fontSize = 11.sp, color = swColors.textMuted)
                             Text(
                                 "${if (netBalance >= 0) "+" else ""}$currencySymbol${netBalance.toInt()}",
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 13.sp,
-                                color = if (netBalance >= 0) Color(0xFF10B981) else Color(0xFFEF4444)
+                                color = if (netBalance >= 0) swColors.income else swColors.expense
                             )
                         }
                     }
@@ -619,8 +612,8 @@ fun ExportBottomSheet(
                     .height(54.dp),
                 shape = RoundedCornerShape(18.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = if (selectedFormat == ExportFormat.EXCEL) Color(0xFF107C41) else AppleIndigo,
-                    contentColor = Color.White
+                    containerColor = if (selectedFormat == ExportFormat.EXCEL) swColors.income else swColors.primary,
+                    contentColor = swColors.onPrimary
                 )
             ) {
                 Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(20.dp))
@@ -646,7 +639,7 @@ fun ExportBottomSheet(
                     fontFamily = SfPro,
                     fontWeight = FontWeight.Medium,
                     fontSize = 14.sp,
-                    color = if (isDark) Color.White.copy(alpha = 0.5f) else Color(0xFF64748B)
+                    color = swColors.textMuted
                 )
             }
         }

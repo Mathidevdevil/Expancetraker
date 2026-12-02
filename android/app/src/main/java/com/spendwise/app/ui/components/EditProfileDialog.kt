@@ -34,6 +34,7 @@ fun EditProfileDialog(
     var name by remember { mutableStateOf(currentProfile.name) }
     var email by remember { mutableStateOf(currentProfile.email) }
     val haptic = LocalHapticFeedback.current
+    val swColors = MaterialTheme.spendwiseColors
 
     val previewInitials = remember(name) {
         val trimmed = name.trim()
@@ -49,25 +50,25 @@ fun EditProfileDialog(
     }
 
     val fieldColors = OutlinedTextFieldDefaults.colors(
-        focusedContainerColor = if (isDark) Color(0x1F22283A) else Color(0xFFF1F3F9),
-        unfocusedContainerColor = if (isDark) Color(0x1422283A) else Color(0xFFF8F9FD),
-        focusedBorderColor = if (isDark) AppleIndigoLight else AppleIndigo,
-        unfocusedBorderColor = if (isDark) Color(0x33FFFFFF) else Color(0x260F172A),
-        focusedTextColor = if (isDark) TextPrimaryDark else TextPrimaryLight,
-        unfocusedTextColor = if (isDark) TextPrimaryDark else TextPrimaryLight,
-        focusedLabelColor = if (isDark) AppleIndigoLight else AppleIndigo,
-        unfocusedLabelColor = if (isDark) TextMutedDark else TextMutedLight
+        focusedContainerColor = swColors.inputFill,
+        unfocusedContainerColor = swColors.inputFill,
+        focusedBorderColor = swColors.accent,
+        unfocusedBorderColor = swColors.inputBorder,
+        focusedTextColor = swColors.textPrimary,
+        unfocusedTextColor = swColors.textPrimary,
+        focusedLabelColor = swColors.accent,
+        unfocusedLabelColor = swColors.textMuted
     )
 
     AlertDialog(
         onDismissRequest = onDismiss,
         modifier = Modifier.border(
             width = 1.dp,
-            brush = if (isDark) DarkGlassBorderBrush else LightGlassBorderBrush,
+            brush = swColors.glassBorderBrush,
             shape = RoundedCornerShape(26.dp)
         ),
         shape = RoundedCornerShape(26.dp),
-        containerColor = if (isDark) SolidFallbackDark else Color.White,
+        containerColor = swColors.solidSurface,
         tonalElevation = 8.dp,
         title = {
             Column(
@@ -77,8 +78,8 @@ fun EditProfileDialog(
                 // Interactive Avatar Preview
                 Surface(
                     shape = CircleShape,
-                    color = if (isDark) AppleIndigo.copy(alpha = 0.25f) else AppleIndigo.copy(alpha = 0.12f),
-                    border = androidx.compose.foundation.BorderStroke(2.dp, if (isDark) AppleIndigoLight else AppleIndigo),
+                    color = swColors.primary.copy(alpha = 0.18f),
+                    border = androidx.compose.foundation.BorderStroke(2.dp, swColors.accent),
                     modifier = Modifier.size(68.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
@@ -86,7 +87,7 @@ fun EditProfileDialog(
                             text = previewInitials,
                             fontSize = 24.sp,
                             fontWeight = FontWeight.Black,
-                            color = if (isDark) AppleIndigoLight else AppleIndigo
+                            color = swColors.accent
                         )
                     }
                 }
@@ -95,13 +96,13 @@ fun EditProfileDialog(
                     text = "Edit Profile",
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
-                    color = if (isDark) TextPrimaryDark else TextPrimaryLight
+                    color = swColors.textPrimary
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     text = "Update your account display information",
                     style = MaterialTheme.typography.bodySmall,
-                    color = if (isDark) TextMutedDark else TextMutedLight
+                    color = swColors.textMuted
                 )
             }
         },
@@ -122,7 +123,7 @@ fun EditProfileDialog(
                         Icon(
                             Icons.Default.Person,
                             contentDescription = null,
-                            tint = if (isDark) AppleIndigoLight else AppleIndigo
+                            tint = swColors.accent
                         )
                     },
                     singleLine = true,
@@ -140,7 +141,7 @@ fun EditProfileDialog(
                         Icon(
                             Icons.Default.Email,
                             contentDescription = null,
-                            tint = if (isDark) AppleIndigoLight else AppleIndigo
+                            tint = swColors.accent
                         )
                     },
                     singleLine = true,
@@ -171,7 +172,7 @@ fun EditProfileDialog(
                 Text(
                     "Cancel",
                     fontWeight = FontWeight.SemiBold,
-                    color = if (isDark) TextMutedDark else TextMutedLight
+                    color = swColors.textMuted
                 )
             }
         }

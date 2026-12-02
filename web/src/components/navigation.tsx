@@ -21,7 +21,7 @@ import {
   LogIn,
   LogOut,
 } from 'lucide-react';
-import { useTheme } from 'next-themes';
+import { useSpendwiseTheme } from './theme-provider';
 
 const NAV_ITEMS = [
   { href: '/', label: 'Overview', icon: LayoutDashboard },
@@ -37,7 +37,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const { isRealtimeConnected, isSupabaseLive, currency, userProfile, user, isLoggedIn, isLoading, logout } = useFinance();
-  const { theme, setTheme } = useTheme();
+  const { resolvedMode, setThemeMode } = useSpendwiseTheme();
   const [isQuickAddOpen, setIsQuickAddOpen] = useState(false);
   const [isEditProfileOpen, setIsEditProfileOpen] = useState(false);
 
@@ -48,12 +48,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }, [isLoading, isLoggedIn, pathname, router]);
 
   if (pathname === '/login' || pathname === '/signup' || pathname === '/forgot-password') {
-    return <main className="min-h-screen bg-background">{children}</main>;
+    return <main className="min-h-screen relative z-10">{children}</main>;
   }
 
   if (!isLoggedIn && !isLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-background">
+      <div className="min-h-screen flex items-center justify-center relative z-10">
         <div className="flex flex-col items-center gap-3">
           <div className="w-10 h-10 rounded-2xl bg-primary/20 border border-primary flex items-center justify-center animate-spin">
             <Wallet className="w-5 h-5 text-primary" />
@@ -65,13 +65,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <div className="min-h-screen flex flex-col md:flex-row bg-background text-foreground relative overflow-x-hidden transition-colors duration-200">
+    <div className="min-h-screen flex flex-col md:flex-row text-foreground relative z-10 overflow-x-hidden transition-colors duration-250">
       {/* Desktop Left Sidebar */}
-      <aside className="hidden md:flex flex-col w-64 border-r border-border bg-card/60 backdrop-blur-xl p-5 sticky top-0 h-screen justify-between shrink-0 z-30">
+      <aside className="hidden md:flex flex-col w-64 border-r border-border bg-surface backdrop-blur-xl p-5 sticky top-0 h-screen justify-between shrink-0 z-30">
         <div className="space-y-6">
           {/* Brand Logo */}
           <Link href="/" className="flex items-center gap-3 px-2 group">
-            <div className="w-10 h-10 rounded-2xl bg-primary flex items-center justify-center text-primary-foreground shadow-sm group-hover:scale-105 transition-transform">
+            <div
+              className="w-10 h-10 rounded-2xl flex items-center justify-center shadow-sm border border-accent/30 group-hover:scale-105 transition-transform"
+              style={{
+                background: 'linear-gradient(135deg, rgb(var(--c-logo-start)), rgb(var(--c-logo-end)))',
+                color: 'rgb(var(--c-logo-ink))',
+              }}
+            >
               <Wallet className="w-5 h-5 stroke-[2.2]" />
             </div>
             <div>
@@ -142,10 +148,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               await logout();
               router.push('/login');
             }}
-            className="w-full py-2 px-3 rounded-2xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-500 font-semibold text-xs flex items-center justify-center gap-2 border border-rose-500/20 transition-all active:scale-[0.98]"
+            className="w-full py-2 px-3 rounded-2xl bg-expense/10 hover:bg-expense/20 text-expense font-semibold text-xs flex items-center justify-center gap-2 border border-expense/20 transition-all active:scale-[0.98]"
             title="Sign Out of Spendwise"
           >
-            <LogOut className="w-3.5 h-3.5 text-rose-500" />
+            <LogOut className="w-3.5 h-3.5 text-expense" />
             <span>Sign Out</span>
           </button>
 
@@ -153,7 +159,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <div className="flex items-center gap-2">
               <div
                 className={`w-2 h-2 rounded-full ${
-                  isRealtimeConnected ? 'bg-emerald-500 animate-pulse' : 'bg-muted-foreground'
+                  isRealtimeConnected ? 'bg-income animate-pulse' : 'bg-muted-foreground'
                 }`}
               />
               <span className="font-medium text-muted-foreground">
@@ -168,11 +174,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <div className="flex items-center justify-between text-xs px-1 text-muted-foreground">
             <span>Spendwise 2026</span>
             <button
-              onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+              onClick={() => setThemeMode(resolvedMode === 'dark' ? 'light' : 'dark')}
               className="p-2 rounded-xl hover:bg-secondary transition-colors text-muted-foreground hover:text-foreground"
               title="Toggle Theme"
             >
-              {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+              {resolvedMode === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
             </button>
           </div>
         </div>
@@ -181,9 +187,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* Main Content Area */}
       <div className="flex-1 flex flex-col min-w-0 pb-24 md:pb-8">
         {/* Mobile Header */}
-        <header className="md:hidden flex items-center justify-between px-5 py-4 border-b border-border bg-card/80 backdrop-blur-md sticky top-0 z-40">
+        <header className="md:hidden flex items-center justify-between px-5 py-4 border-b border-border bg-surface backdrop-blur-md sticky top-0 z-40">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-xl bg-primary flex items-center justify-center text-primary-foreground">
+            <div
+              className="w-8 h-8 rounded-xl flex items-center justify-center border border-accent/30"
+              style={{
+                background: 'linear-gradient(135deg, rgb(var(--c-logo-start)), rgb(var(--c-logo-end)))',
+                color: 'rgb(var(--c-logo-ink))',
+              }}
+            >
               <Wallet className="w-4 h-4 stroke-[2.2]" />
             </div>
             <span className="font-bold text-base tracking-tight text-foreground">Spendwise</span>
@@ -195,10 +207,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 await logout();
                 router.push('/login');
               }}
-              className="p-2 rounded-xl hover:bg-rose-500/10 transition-colors text-muted-foreground hover:text-rose-500"
+              className="p-2 rounded-xl hover:bg-expense/10 transition-colors text-muted-foreground hover:text-expense"
               title="Sign Out"
             >
-              <LogOut className="w-4 h-4 text-rose-500" />
+              <LogOut className="w-4 h-4 text-expense" />
             </button>
             <button
               onClick={() => setIsEditProfileOpen(true)}
@@ -208,10 +220,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               {userProfile.initials}
             </button>
             <button
-              onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+              onClick={() => setThemeMode(resolvedMode === 'dark' ? 'light' : 'dark')}
               className="p-2 rounded-xl hover:bg-secondary transition-colors text-muted-foreground"
             >
-              {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+              {resolvedMode === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
             </button>
             <button
               onClick={() => setIsQuickAddOpen(true)}
