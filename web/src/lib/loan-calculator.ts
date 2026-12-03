@@ -33,6 +33,34 @@ export interface LoanSummary {
   schedule: AmortizationRow[];
 }
 
+export interface SimpleLoanSummary {
+  totalAmountPaise: number;
+  paidPaise: number;
+  remainingPaise: number;
+  progressFraction: number;
+  isClosed: boolean;
+}
+
+export function calculateSimpleLoanSummary(
+  loan: Pick<Loan, 'principal_paise' | 'status'>,
+  payments: Pick<LoanPayment, 'amount_paise'>[]
+): SimpleLoanSummary {
+  const total = Math.max(0, Math.round(loan.principal_paise || 0));
+  const rawPaid = payments.reduce((sum, p) => sum + Math.max(0, Math.round(p.amount_paise || 0)), 0);
+  const statusClosed = loan.status === 'Closed';
+  const isClosed = statusClosed || (total > 0 && rawPaid >= total);
+  const remainingPaise = isClosed ? 0 : Math.max(0, total - rawPaid);
+  const paidPaise = statusClosed && rawPaid < total ? total : Math.min(total, rawPaid);
+  const progressFraction = total > 0 ? Math.max(0, Math.min(1, paidPaise / total)) : 0;
+  return {
+    totalAmountPaise: total,
+    paidPaise,
+    remainingPaise,
+    progressFraction,
+    isClosed,
+  };
+}
+
 export interface PartPaymentPreview {
   newEmiPaise: number;
   newTotalMonths: number;

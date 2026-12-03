@@ -1941,28 +1941,7 @@ ${transactionRows}
     }
   };
 
-  const autoMarkCheckedRef = React.useRef<string>('');
-  useEffect(() => {
-    if (isLoading || loans.length === 0) return;
-    const todayIso = new Date().toISOString().split('T')[0];
-    const sig = `${todayIso}|${autoMarkEmiPaid}|${loans.map((l) => `${l.id}:${l.auto_mark_paid}:${l.status}`).join(',')}|${loanPayments.length}`;
-    if (autoMarkCheckedRef.current === sig) return;
-
-    const dueItems = collectDueEmisForAutoMark({
-      loans,
-      loanPayments,
-      globalAutoMarkEnabled: autoMarkEmiPaid,
-      todayIso,
-    });
-    if (dueItems.length === 0) return;
-
-    autoMarkCheckedRef.current = sig;
-    (async () => {
-      for (const item of dueItems) {
-        await markEmiPaid(item.loan, item.amountPaise, item.date, item.loan.payment_method);
-      }
-    })();
-  }, [isLoading, loans, loanPayments, autoMarkEmiPaid]);
+  // Simplified Loan Tracker does not auto-record EMI expenses on due dates.
 
   const logout = useCallback(async () => {
     setIsLoggedIn(false);

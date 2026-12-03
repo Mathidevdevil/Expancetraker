@@ -31,8 +31,6 @@ export default function SettingsPage() {
     setCurrencyCode,
     voiceLanguage,
     setVoiceLanguage,
-    autoMarkEmiPaid,
-    setAutoMarkEmiPaid,
     userProfile,
     user,
     isSupabaseLive,
@@ -298,7 +296,7 @@ export default function SettingsPage() {
         </p>
       </div>
 
-      {/* Loans & EMI Settings */}
+      {/* Loans Settings */}
       <div className="p-7 rounded-3xl fintech-card space-y-4">
         <Link
           href="/loans"
@@ -310,41 +308,14 @@ export default function SettingsPage() {
               <Landmark className="w-5 h-5" />
             </div>
             <div>
-              <h2 className="text-base font-bold text-foreground">Loans & EMI</h2>
+              <h2 className="text-base font-bold text-foreground">Loans</h2>
               <p className="text-xs text-muted-foreground">
-                Track active loans, monthly EMIs, part-payments & amortization
+                Track how much loan is remaining & payments
               </p>
             </div>
           </div>
           <ChevronRight className="w-5 h-5 text-muted-foreground" />
         </Link>
-
-        <div className="p-4 rounded-2xl bg-secondary/35 border border-border flex items-center justify-between gap-4">
-          <div>
-            <p className="text-sm font-semibold text-foreground">
-              Auto-mark EMI paid on the due date
-            </p>
-            <p className="text-xs text-muted-foreground">
-              Off by default. Automatically records an expense in Loans & EMI when a due date arrives.
-            </p>
-          </div>
-          <button
-            type="button"
-            role="switch"
-            aria-checked={autoMarkEmiPaid}
-            aria-label="Auto-mark EMI paid on the due date"
-            onClick={() => setAutoMarkEmiPaid(!autoMarkEmiPaid)}
-            className={`relative inline-flex h-7 w-12 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 focus:outline-none ${
-              autoMarkEmiPaid ? 'bg-primary' : 'bg-secondary border-border'
-            }`}
-          >
-            <span
-              className={`pointer-events-none inline-block h-6 w-6 transform rounded-full bg-on-primary-or-white bg-white shadow transition duration-200 ${
-                autoMarkEmiPaid ? 'translate-x-5' : 'translate-x-0'
-              }`}
-            />
-          </button>
-        </div>
       </div>
 
       {/* Cloud & Realtime Status */}

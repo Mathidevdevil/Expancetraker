@@ -21,6 +21,7 @@ vm.runInNewContext(js, { module: mod, exports: mod.exports, console }, { filenam
 const {
   calculateEmiPaise,
   calculateLoanSummary,
+  calculateSimpleLoanSummary,
   dueDateForInstallment,
   previewPartPayment,
   formatInrPaise,
@@ -82,5 +83,23 @@ assert.equal(dueDateForInstallment('2024-01-31', 31, 1), '2024-02-29');
 // 5. Formatting
 assert.equal(formatInrPaise(10_00_000_00), '₹10,00,000');
 assert.equal(formatLoanDate('2026-11-20'), '20 Nov 2026');
+
+// 6. Simple loan summary (total, paid, remaining)
+const simplePartial = calculateSimpleLoanSummary(
+  { principal_paise: 5_00_000_00, status: 'Active' },
+  [{ amount_paise: 1_50_000_00 }, { amount_paise: 50_000_00 }]
+);
+assert.equal(simplePartial.totalAmountPaise, 5_00_000_00);
+assert.equal(simplePartial.paidPaise, 2_00_000_00);
+assert.equal(simplePartial.remainingPaise, 3_00_000_00);
+assert.equal(simplePartial.isClosed, false);
+
+const simpleClosed = calculateSimpleLoanSummary(
+  { principal_paise: 5_00_000_00, status: 'Closed' },
+  []
+);
+assert.equal(simpleClosed.isClosed, true);
+assert.equal(simpleClosed.remainingPaise, 0);
+assert.equal(simpleClosed.paidPaise, 5_00_000_00);
 
 console.log('ALL WEB LOAN CALCULATOR TESTS PASSED!');

@@ -1676,6 +1676,65 @@ class FinanceRepository @Inject constructor(
         return payment
     }
 
+    suspend fun recordSimpleLoanPayment(
+        loan: LoanEntity,
+        amountPaise: Long,
+        date: String = todayIsoDate(),
+        recordExpense: Boolean = true
+    ): LoanPaymentEntity {
+        val currentUserId = getEffectiveUserId()
+        val txId = if (recordExpense && amountPaise > 0L) {
+            ensureDefaultCategoriesSeeded()
+            val noteText = if (loan.lender.isBlank()) {
+                "${loan.name} Loan payment"
+            } else {
+                "${loan.name} Loan payment (${loan.lender})"
+            }
+            quickAddExpenseAndReturnId(
+                amount = amountPaise.toDouble() / 100.0,
+                categoryId = "cat-loans-emi",
+                tripId = null,
+                paymentMethod = loan.paymentMethod.ifBlank { "bank_transfer" },
+                note = noteText,
+                date = date,
+                type = "expense"
+            )
+        } else null
+
+        val payment = LoanPaymentEntity(
+            userId = currentUserId,
+            loanId = loan.id,
+            date = date,
+            amountPaise = amountPaise.coerceAtLeast(1L),
+            kind = "Part-payment",
+            partPaymentMode = null,
+            linkedTransactionId = txId,
+            createdAt = nowIsoUtc(),
+            syncStatus = SyncStatus.PENDING_INSERT
+        )
+        insertLoanPaymentAndRefreshStatus(loan, payment)
+        return payment
+    }
+
+    suspend fun markLoanSettled(
+        loan: LoanEntity,
+        remainingPaise: Long,
+        date: String = todayIsoDate()
+    ) {
+        if (remainingPaise > 0L) {
+            recordSimpleLoanPayment(
+                loan = loan,
+                amountPaise = remainingPaise,
+                date = date,
+                recordExpense = true
+            )
+        }
+        val latest = loanDao.getLoanById(loan.id) ?: loan
+        if (!latest.status.equals("Closed", ignoreCase = true)) {
+            upsertLoan(latest.copy(status = "Closed"))
+        }
+    }
+
     private suspend fun insertLoanPaymentAndRefreshStatus(loan: LoanEntity, payment: LoanPaymentEntity) {
         loanPaymentDao.insertOrUpdate(payment)
         if (supabaseProvider.isConfigured && payment.userId != "demo-user") {
@@ -1687,27 +1746,14 @@ class FinanceRepository @Inject constructor(
             }
         }
         val allPays = loanPaymentDao.getPaymentsForLoanOnce(loan.id)
-        val summary = LoanCalculator.calculateSummary(
-            loan = LoanCalcInput(
-                id = loan.id,
-                name = loan.name,
-                lender = loan.lender,
-                type = loan.type,
-                principalPaise = loan.principalPaise,
-                interestRateBps = loan.interestRateBps,
-                tenureMonths = loan.tenureMonths,
-                startDate = loan.startDate,
-                emiAmountPaise = loan.emiAmountPaise,
-                isCustomEmi = loan.isCustomEmi,
-                emiDueDay = loan.emiDueDay,
-                status = loan.status,
-                rateChanges = parseRateChanges(loan.rateChangesJson)
-            ),
+        val summary = LoanCalculator.calculateSimpleSummary(
+            totalAmountPaise = loan.principalPaise,
+            status = "Active",
             payments = allPays.map {
                 LoanCalcPayment(it.id, it.date, it.amountPaise, it.kind, it.partPaymentMode, it.linkedTransactionId)
             }
         )
-        if (summary.outstandingPaise <= 0L && loan.status != "Closed") {
+        if (summary.remainingPaise <= 0L && loan.status != "Closed") {
             upsertLoan(loan.copy(status = "Closed"))
         }
     }
@@ -1726,27 +1772,14 @@ class FinanceRepository @Inject constructor(
         }
         val loan = loanDao.getLoanById(loanId) ?: return
         val remainingPays = loanPaymentDao.getPaymentsForLoanOnce(loanId)
-        val recomputed = LoanCalculator.calculateSummary(
-            loan = LoanCalcInput(
-                id = loan.id,
-                name = loan.name,
-                lender = loan.lender,
-                type = loan.type,
-                principalPaise = loan.principalPaise,
-                interestRateBps = loan.interestRateBps,
-                tenureMonths = loan.tenureMonths,
-                startDate = loan.startDate,
-                emiAmountPaise = loan.emiAmountPaise,
-                isCustomEmi = loan.isCustomEmi,
-                emiDueDay = loan.emiDueDay,
-                status = "Active",
-                rateChanges = parseRateChanges(loan.rateChangesJson)
-            ),
+        val recomputed = LoanCalculator.calculateSimpleSummary(
+            totalAmountPaise = loan.principalPaise,
+            status = "Active",
             payments = remainingPays.map {
                 LoanCalcPayment(it.id, it.date, it.amountPaise, it.kind, it.partPaymentMode, it.linkedTransactionId)
             }
         )
-        if (loan.status == "Closed" && recomputed.outstandingPaise > 0L) {
+        if (loan.status == "Closed" && recomputed.remainingPaise > 0L) {
             upsertLoan(loan.copy(status = "Active"))
         }
     }

@@ -1,5 +1,5 @@
 import type { Loan, LoanPayment, LoanPaymentKind, PartPaymentMode, PaymentMethod, Transaction } from '@/types/database';
-import { calculateLoanSummary, paiseToRupees } from './loan-calculator';
+import { calculateLoanSummary, calculateSimpleLoanSummary, paiseToRupees } from './loan-calculator';
 
 export const LOANS_EMI_CATEGORY_ID = 'cat-loans-emi';
 
@@ -24,8 +24,10 @@ export function buildLoanExpenseTxInput(params: {
     kind === 'Foreclosure'
       ? `${loan.name} Foreclosure`
       : kind === 'Part-payment'
-      ? `${loan.name} Part-payment`
+      ? `${loan.name} Loan payment`
       : `${loan.name} EMI`;
+  const cleanLender = (loan.lender || '').trim();
+  const noteText = cleanLender ? `${label} (${cleanLender})` : label;
 
   return {
     amount: Number(paiseToRupees(amountPaise).toFixed(2)),
@@ -34,18 +36,20 @@ export function buildLoanExpenseTxInput(params: {
     date,
     payment_method: normalizePaymentMethod(paymentMethod || loan.payment_method),
     trip_id: null,
-    note: `${label} (${loan.lender})`,
+    note: noteText,
   };
 }
 
 export function resolveLoanStatusAfterPayments(
   loan: Loan,
   paymentsForLoan: LoanPayment[],
-  todayIso?: string
+  _todayIso?: string
 ): 'Active' | 'Closed' {
-  const activeCandidate: Loan = { ...loan, status: 'Active' };
-  const summary = calculateLoanSummary(activeCandidate, paymentsForLoan, todayIso);
-  if (summary.outstandingPaise <= 0) return 'Closed';
+  const summary = calculateSimpleLoanSummary(
+    { principal_paise: loan.principal_paise, status: 'Active' },
+    paymentsForLoan
+  );
+  if (summary.remainingPaise <= 0) return 'Closed';
   return 'Active';
 }
 

@@ -32,7 +32,6 @@ import com.spendwise.app.ui.components.glass.LiquidGlassBottomBar
 import com.spendwise.app.ui.components.glass.LiquidTabItem
 import com.spendwise.app.ui.dashboard.DashboardScreen
 import com.spendwise.app.ui.dashboard.DashboardViewModel
-import com.spendwise.app.ui.loans.EmiCalculatorScreen
 import com.spendwise.app.ui.loans.LoanDetailScreen
 import com.spendwise.app.ui.loans.LoansScreen
 import com.spendwise.app.ui.loans.LoansViewModel
@@ -55,11 +54,10 @@ sealed class Screen(val route: String, val title: String, val icon: ImageVector)
     object Categories : Screen("categories", "Categories", Icons.Default.Sell)
     object Reports : Screen("reports", "Analytics", Icons.Default.BarChart)
     object Settings : Screen("settings", "Settings", Icons.Default.Settings)
-    object Loans : Screen("loans", "Loans & EMI", Icons.Default.AccountBalance)
+    object Loans : Screen("loans", "Loans", Icons.Default.AccountBalance)
     object LoanDetail : Screen("loan_detail/{loanId}", "Loan Details", Icons.Default.AccountBalance) {
         fun route(loanId: String) = "loan_detail/$loanId"
     }
-    object EmiCalculator : Screen("emi_calculator", "EMI Calculator", Icons.Default.Calculate)
     object Auth : Screen("auth", "Auth", Icons.Default.Lock)
 }
 
@@ -226,8 +224,7 @@ fun MainAppScaffold(
                     LoansScreen(
                         viewModel = vm,
                         onBack = { navController.popBackStack() },
-                        onOpenLoanDetail = { id -> navController.navigate(Screen.LoanDetail.route(id)) },
-                        onOpenCalculator = { navController.navigate(Screen.EmiCalculator.route) }
+                        onOpenLoanDetail = { id -> navController.navigate(Screen.LoanDetail.route(id)) }
                     )
                 }
                 composable(Screen.LoanDetail.route) { entry ->
@@ -237,16 +234,6 @@ fun MainAppScaffold(
                         loanId = loanId,
                         viewModel = vm,
                         onBack = { navController.popBackStack() }
-                    )
-                }
-                composable(Screen.EmiCalculator.route) {
-                    val vm: LoansViewModel = hiltViewModel()
-                    EmiCalculatorScreen(
-                        viewModel = vm,
-                        onBack = { navController.popBackStack() },
-                        onLoanSaved = {
-                            navController.popBackStack(Screen.Loans.route, inclusive = false)
-                        }
                     )
                 }
             }

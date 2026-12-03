@@ -1,21 +1,13 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
+import { X, Edit3, Trash2, CheckCircle2, Plus } from 'lucide-react';
+import type { Loan, LoanPayment } from '@/types/database';
 import {
-  X,
-  Edit3,
-  Trash2,
-  CheckCircle2,
-  Undo2,
-  ArrowDownCircle,
-  ShieldAlert,
-} from 'lucide-react';
-import type { Loan, LoanPayment, PartPaymentMode } from '@/types/database';
-import {
-  calculateLoanSummary,
+  calculateSimpleLoanSummary,
   formatInrPaise,
   formatLoanDate,
-  previewPartPayment,
+  paiseToRupees,
   rupeesToPaise,
 } from '@/lib/loan-calculator';
 
@@ -25,9 +17,8 @@ interface LoanDetailModalProps {
   onClose: () => void;
   onEdit: () => void;
   onDelete: () => Promise<void> | void;
-  onMarkEmiPaid: (amountPaise: number, date: string) => Promise<void> | void;
-  onAddPartPayment: (amountPaise: number, date: string, mode: PartPaymentMode) => Promise<void> | void;
-  onForeclose: (amountPaise: number, date: string) => Promise<void> | void;
+  onRecordPayment: (amountPaise: number, date: string) => Promise<void> | void;
+  onMarkPaidOff: (remainingPaise: number, date: string) => Promise<void> | void;
   onDeletePayment: (paymentId: string) => Promise<void> | void;
 }
 
@@ -37,56 +28,29 @@ export function LoanDetailModal({
   onClose,
   onEdit,
   onDelete,
-  onMarkEmiPaid,
-  onAddPartPayment,
-  onForeclose,
+  onRecordPayment,
+  onMarkPaidOff,
   onDeletePayment,
 }: LoanDetailModalProps) {
   const todayIso = new Date().toISOString().split('T')[0];
-  const summary = useMemo(() => calculateLoanSummary(loan, payments, todayIso), [loan, payments, todayIso]);
+  const summary = useMemo(
+    () => calculateSimpleLoanSummary(loan, payments),
+    [loan, payments]
+  );
 
-  const [showPartPayBox, setShowPartPayBox] = useState(false);
-  const [ppAmount, setPpAmount] = useState('');
-  const [ppDate, setPpDate] = useState(todayIso);
-  const [ppMode, setPpMode] = useState<PartPaymentMode>('reduce_tenure');
-  const [confirmAction, setConfirmAction] = useState<'delete' | 'foreclose' | null>(null);
-  const [showAllRows, setShowAllRows] = useState(false);
-  const [isMarkingEmi, setIsMarkingEmi] = useState(false);
-
-  const ppPaise = rupeesToPaise(Number(ppAmount) || 0);
-  const ppPreview = useMemo(() => {
-    if (ppPaise <= 0) return null;
-    return previewPartPayment(loan, payments, ppPaise, ppDate, ppMode);
-  }, [loan, payments, ppPaise, ppDate, ppMode]);
-
-  const visibleSchedule = useMemo(() => {
-    if (showAllRows || summary.schedule.length <= 12) return summary.schedule;
-    const nextIdx = Math.max(0, summary.schedule.findIndex((r) => r.isNextDue));
-    const start = Math.max(0, nextIdx - 2);
-    return summary.schedule.slice(start, start + 12);
-  }, [summary.schedule, showAllRows]);
+  const [showPayBox, setShowPayBox] = useState(false);
+  const [payAmount, setPayAmount] = useState(
+    summary.remainingPaise > 0 ? String(Math.round(paiseToRupees(summary.remainingPaise))) : ''
+  );
+  const [payDate, setPayDate] = useState(todayIso);
+  const [submitting, setSubmitting] = useState(false);
+  const [confirmAction, setConfirmAction] = useState<'delete' | 'paidoff' | null>(null);
 
   const ringRadius = 42;
   const ringCircumference = 2 * Math.PI * ringRadius;
   const ringOffset = ringCircumference * (1 - Math.max(0, Math.min(1, summary.progressFraction)));
   const paidPct = Math.round(summary.progressFraction * 100);
-
-  // Balance curve SVG points
-  const chartPoints = useMemo(() => {
-    const pts = summary.schedule.map((r) => r.closingBalancePaise);
-    if (pts.length === 0) return '';
-    const maxP = Math.max(1, loan.principal_paise);
-    return pts
-      .map((bal, i) => {
-        const x = pts.length === 1 ? 300 : (i / (pts.length - 1)) * 300;
-        const y = 90 - (bal / maxP) * 80;
-        return `${x.toFixed(1)},${y.toFixed(1)}`;
-      })
-      .join(' ');
-  }, [summary.schedule, loan.principal_paise]);
-
-  const totalPayable = Math.max(1, loan.principal_paise + summary.totalInterestPayablePaise);
-  const principalRatioPct = Math.round((loan.principal_paise / totalPayable) * 100);
+  const cleanLender = (loan.lender || '').trim();
 
   return (
     <div
@@ -95,7 +59,7 @@ export function LoanDetailModal({
       aria-modal="true"
       aria-label={`${loan.name} details`}
     >
-      <div className="w-full max-w-4xl max-h-[92vh] overflow-y-auto rounded-3xl bg-card border border-border shadow-2xl p-6 sm:p-7 space-y-6">
+      <div className="w-full max-w-2xl max-h-[92vh] overflow-y-auto rounded-3xl bg-card border border-border shadow-2xl p-6 sm:p-7 space-y-6">
         {/* Header */}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -105,17 +69,15 @@ export function LoanDetailModal({
                 className={`px-2.5 py-0.5 rounded-full text-xs font-bold ${
                   summary.isClosed
                     ? 'bg-income/15 text-income'
-                    : summary.isOverdue
-                    ? 'bg-expense/15 text-expense'
                     : 'bg-primary/15 text-accent'
                 }`}
               >
-                {summary.isClosed ? 'Closed' : summary.isOverdue ? 'Overdue' : 'Active'}
+                {summary.isClosed ? 'Paid Off' : 'Active'}
               </span>
             </div>
-            <p className="text-xs text-muted-foreground mt-0.5">
-              {loan.lender} · {loan.type} · {(loan.interest_rate_bps / 100).toFixed(2)}% p.a. · {loan.tenure_months} months
-            </p>
+            {cleanLender && (
+              <p className="text-xs text-muted-foreground mt-0.5">{cleanLender}</p>
+            )}
           </div>
 
           <div className="flex items-center gap-2">
@@ -162,55 +124,48 @@ export function LoanDetailModal({
                 cy="50"
                 r={ringRadius}
                 strokeWidth="9"
+                strokeLinecap="round"
                 strokeDasharray={ringCircumference}
                 strokeDashoffset={ringOffset}
-                strokeLinecap="round"
-                className={`${summary.isClosed ? 'stroke-income' : 'stroke-primary'} fill-none`}
+                className={`${summary.isClosed ? 'stroke-income' : 'stroke-primary'} fill-none transition-all`}
               />
             </svg>
-            <div className="absolute text-center">
-              <div className="text-lg font-extrabold text-foreground tabular-nums">{paidPct}%</div>
-              <div className="text-[10px] uppercase tracking-wider text-muted-foreground">Paid</div>
+            <div className="absolute inset-0 flex flex-col items-center justify-center">
+              <span className="text-lg font-extrabold text-foreground">{paidPct}%</span>
+              <span className="text-[11px] text-muted-foreground">paid</span>
             </div>
           </div>
 
-          <div className="flex-1 w-full grid grid-cols-2 sm:grid-cols-3 gap-4">
+          <div className="flex-1 w-full space-y-3">
             <div>
-              <p className="text-[11px] uppercase tracking-wider text-muted-foreground">Outstanding</p>
-              <p className="text-lg font-extrabold text-foreground tabular-nums">
-                {formatInrPaise(summary.outstandingPaise)}
+              <p className="text-xs text-muted-foreground">Remaining</p>
+              <p
+                className={`text-2xl sm:text-3xl font-black tabular-nums ${
+                  summary.isClosed ? 'text-income' : 'text-foreground'
+                }`}
+              >
+                {formatInrPaise(summary.remainingPaise)}
               </p>
             </div>
-            <div>
-              <p className="text-[11px] uppercase tracking-wider text-muted-foreground">Monthly EMI</p>
-              <p className="text-lg font-extrabold text-accent tabular-nums">
-                {formatInrPaise(summary.effectiveEmiPaise)}
-              </p>
+            <div className="grid grid-cols-2 gap-3 text-xs">
+              <div>
+                <p className="text-muted-foreground">Total Loan</p>
+                <p className="text-sm font-bold text-foreground tabular-nums">
+                  {formatInrPaise(summary.totalAmountPaise)}
+                </p>
+              </div>
+              <div>
+                <p className="text-muted-foreground">Paid</p>
+                <p className="text-sm font-bold text-income tabular-nums">
+                  {formatInrPaise(summary.paidPaise)}
+                </p>
+              </div>
             </div>
-            <div>
-              <p className="text-[11px] uppercase tracking-wider text-muted-foreground">Loan-Free Date</p>
-              <p className="text-sm font-bold text-foreground">
-                {summary.loanFreeDate ? formatLoanDate(summary.loanFreeDate) : '-'}
+            {loan.notes && (
+              <p className="text-xs text-muted-foreground pt-2 border-t border-border/50">
+                {loan.notes}
               </p>
-            </div>
-            <div>
-              <p className="text-[11px] uppercase tracking-wider text-muted-foreground">Principal Paid</p>
-              <p className="text-sm font-bold text-income tabular-nums">
-                {formatInrPaise(summary.principalPaidPaise)}
-              </p>
-            </div>
-            <div>
-              <p className="text-[11px] uppercase tracking-wider text-muted-foreground">Interest Paid</p>
-              <p className="text-sm font-bold text-foreground tabular-nums">
-                {formatInrPaise(summary.interestPaidPaise)}
-              </p>
-            </div>
-            <div>
-              <p className="text-[11px] uppercase tracking-wider text-muted-foreground">Total Interest</p>
-              <p className="text-sm font-bold text-expense tabular-nums">
-                {formatInrPaise(summary.totalInterestPayablePaise)}
-              </p>
-            </div>
+            )}
           </div>
         </div>
 
@@ -219,322 +174,169 @@ export function LoanDetailModal({
           <div className="flex flex-wrap gap-3">
             <button
               type="button"
-              disabled={isMarkingEmi}
-              onClick={async () => {
-                if (isMarkingEmi) return;
-                setIsMarkingEmi(true);
-                try {
-                  await onMarkEmiPaid(
-                    summary.nextDueAmountPaise || summary.effectiveEmiPaise,
-                    summary.nextDueDate || todayIso
-                  );
-                } finally {
-                  setIsMarkingEmi(false);
-                }
+              onClick={() => {
+                setPayAmount(
+                  summary.remainingPaise > 0
+                    ? String(Math.round(paiseToRupees(summary.remainingPaise)))
+                    : ''
+                );
+                setShowPayBox((v) => !v);
               }}
-              className="px-5 py-2.5 rounded-2xl bg-primary hover:opacity-95 text-primary-foreground text-sm font-bold min-h-[44px] disabled:opacity-50"
+              className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-3 rounded-2xl bg-primary text-primary-foreground font-bold text-sm min-h-[46px] hover:opacity-95"
             >
-              {isMarkingEmi ? 'Recording...' : `Mark EMI Paid (${formatInrPaise(summary.nextDueAmountPaise || summary.effectiveEmiPaise)})`}
+              <Plus className="w-4 h-4" />
+              Record Payment
             </button>
             <button
               type="button"
-              onClick={() => setShowPartPayBox((prev) => !prev)}
-              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-2xl bg-secondary hover:bg-secondary/80 text-foreground text-sm font-semibold min-h-[44px]"
+              onClick={() => setConfirmAction('paidoff')}
+              className="inline-flex items-center justify-center gap-2 px-4 py-3 rounded-2xl bg-secondary hover:bg-secondary/80 text-foreground font-semibold text-sm min-h-[46px] border border-border"
             >
-              <ArrowDownCircle className="w-4 h-4 text-accent" />
-              Add Part-payment
-            </button>
-            <button
-              type="button"
-              onClick={() => setConfirmAction('foreclose')}
-              className="px-4 py-2.5 rounded-2xl border border-border hover:bg-secondary/50 text-foreground text-sm font-semibold min-h-[44px]"
-            >
-              Foreclose
+              <CheckCircle2 className="w-4 h-4 text-income" />
+              Mark Paid Off
             </button>
           </div>
         )}
 
-        {/* Part-Payment Box */}
-        {showPartPayBox && !summary.isClosed && (
-          <div className="p-5 rounded-2xl bg-secondary/40 border border-accent/40 space-y-4">
-            <h3 className="text-sm font-bold text-foreground">Record Part-Payment</h3>
+        {/* Record Payment Inline Box */}
+        {showPayBox && !summary.isClosed && (
+          <div className="p-4 rounded-2xl bg-secondary/40 border border-border space-y-3">
+            <h3 className="text-sm font-bold text-foreground">Record a payment</h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-semibold text-muted-foreground mb-1">
-                  Amount (₹)
+                <label className="text-[11px] text-muted-foreground block mb-1">
+                  Amount Paid (₹)
                 </label>
                 <input
                   type="number"
-                  step="0.01"
-                  value={ppAmount}
-                  onChange={(e) => setPpAmount(e.target.value)}
-                  placeholder="50000"
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-card border border-border text-sm text-foreground tabular-nums"
+                  min="1"
+                  step="1"
+                  value={payAmount}
+                  onChange={(e) => setPayAmount(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl bg-card border border-border text-sm text-foreground"
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-muted-foreground mb-1">
-                  Date
-                </label>
+                <label className="text-[11px] text-muted-foreground block mb-1">Date</label>
                 <input
                   type="date"
-                  value={ppDate}
-                  onChange={(e) => setPpDate(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-card border border-border text-sm text-foreground"
+                  value={payDate}
+                  onChange={(e) => setPayDate(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl bg-card border border-border text-sm text-foreground"
                 />
               </div>
             </div>
-            <div className="flex flex-wrap gap-2">
-              {(
-                [
-                  { id: 'reduce_tenure', label: 'Reduce Tenure' },
-                  { id: 'reduce_emi', label: 'Reduce EMI' },
-                ] as const
-              ).map((m) => (
-                <button
-                  key={m.id}
-                  type="button"
-                  onClick={() => setPpMode(m.id)}
-                  className={`px-4 py-2 rounded-xl text-xs font-semibold border min-h-[40px] ${
-                    ppMode === m.id
-                      ? 'bg-primary text-primary-foreground border-primary'
-                      : 'bg-card text-foreground border-border'
-                  }`}
-                >
-                  {m.label}
-                </button>
-              ))}
-            </div>
-            {ppPreview && (
-              <div className="p-3.5 rounded-xl bg-income/10 border border-income/25 text-xs space-y-1">
-                <p className="font-bold text-income">
-                  Interest Saved: {formatInrPaise(ppPreview.interestSavedPaise)}
-                </p>
-                <p className="text-foreground">
-                  {ppMode === 'reduce_tenure'
-                    ? `Tenure reduced by ${ppPreview.monthsSaved} months (${ppPreview.newTotalMonths} total · Loan-free ${
-                        ppPreview.newLoanFreeDate ? formatLoanDate(ppPreview.newLoanFreeDate) : '-'
-                      })`
-                    : `New monthly EMI: ${formatInrPaise(ppPreview.newEmiPaise)}`}
-                </p>
-              </div>
-            )}
             <div className="flex justify-end gap-2">
               <button
                 type="button"
-                onClick={() => setShowPartPayBox(false)}
-                className="px-4 py-2 rounded-xl bg-card border border-border text-xs font-semibold text-foreground"
+                onClick={() => setShowPayBox(false)}
+                className="px-4 py-2 rounded-xl bg-secondary text-foreground text-xs font-semibold"
               >
                 Cancel
               </button>
               <button
                 type="button"
-                disabled={ppPaise <= 0}
+                disabled={submitting}
                 onClick={async () => {
-                  await onAddPartPayment(ppPaise, ppDate, ppMode);
-                  setShowPartPayBox(false);
-                  setPpAmount('');
+                  const amtPaise = rupeesToPaise(Number(payAmount) || 0);
+                  if (amtPaise <= 0) return;
+                  setSubmitting(true);
+                  try {
+                    await onRecordPayment(amtPaise, payDate || todayIso);
+                    setShowPayBox(false);
+                  } finally {
+                    setSubmitting(false);
+                  }
                 }}
                 className="px-4 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-bold disabled:opacity-50"
               >
-                Confirm Part-payment
+                {submitting ? 'Saving...' : 'Save Payment'}
               </button>
             </div>
           </div>
         )}
 
-        {/* Confirmation Dialogs */}
-        {confirmAction === 'delete' && (
-          <div className="p-4 rounded-2xl bg-expense/10 border border-expense/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5 text-sm text-foreground">
-              <ShieldAlert className="w-5 h-5 text-expense shrink-0" />
-              <span>Delete &quot;{loan.name}&quot;? Past linked transactions remain in your ledger.</span>
-            </div>
-            <div className="flex gap-2 shrink-0">
+        {/* Confirmation Box */}
+        {confirmAction && (
+          <div className="p-4 rounded-2xl bg-secondary/50 border border-border space-y-3">
+            <p className="text-sm font-bold text-foreground">
+              {confirmAction === 'delete'
+                ? `Delete "${loan.name}"?`
+                : `Mark "${loan.name}" as paid off?`}
+            </p>
+            <p className="text-xs text-muted-foreground">
+              {confirmAction === 'delete'
+                ? 'Existing transactions will stay in your Activity history.'
+                : `This records the remaining ${formatInrPaise(summary.remainingPaise)} and marks the loan as Paid Off.`}
+            </p>
+            <div className="flex justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setConfirmAction(null)}
-                className="px-3.5 py-2 rounded-xl bg-card text-xs font-semibold text-foreground"
+                className="px-4 py-2 rounded-xl bg-secondary text-foreground text-xs font-semibold"
               >
                 Cancel
               </button>
               <button
                 type="button"
-                onClick={onDelete}
-                className="px-3.5 py-2 rounded-xl bg-expense text-on-primary text-xs font-bold"
-              >
-                Confirm Delete
-              </button>
-            </div>
-          </div>
-        )}
-
-        {confirmAction === 'foreclose' && (
-          <div className="p-4 rounded-2xl bg-primary/10 border border-accent/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <span className="text-sm text-foreground">
-              Foreclose now with final payment of{' '}
-              <strong>{formatInrPaise(summary.outstandingPaise)}</strong>?
-            </span>
-            <div className="flex gap-2 shrink-0">
-              <button
-                type="button"
-                onClick={() => setConfirmAction(null)}
-                className="px-3.5 py-2 rounded-xl bg-card text-xs font-semibold text-foreground"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
+                disabled={submitting}
                 onClick={async () => {
-                  await onForeclose(summary.outstandingPaise, todayIso);
-                  setConfirmAction(null);
+                  setSubmitting(true);
+                  try {
+                    if (confirmAction === 'delete') {
+                      await onDelete();
+                    } else {
+                      await onMarkPaidOff(summary.remainingPaise, todayIso);
+                      setConfirmAction(null);
+                    }
+                  } finally {
+                    setSubmitting(false);
+                  }
                 }}
-                className="px-3.5 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-bold"
+                className={`px-4 py-2 rounded-xl text-xs font-bold ${
+                  confirmAction === 'delete'
+                    ? 'bg-expense text-white'
+                    : 'bg-income text-white'
+                }`}
               >
-                Confirm Foreclose
+                {confirmAction === 'delete' ? 'Delete' : 'Mark Paid Off'}
               </button>
-            </div>
-          </div>
-        )}
-
-        {/* Charts */}
-        {summary.schedule.length > 0 && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="p-4 rounded-2xl bg-secondary/30 border border-border/60 space-y-2">
-              <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                Balance Over Time
-              </p>
-              <svg viewBox="0 0 300 100" className="w-full h-24 overflow-visible">
-                <polyline
-                  fill="none"
-                  stroke="rgb(var(--c-primary))"
-                  strokeWidth="2.5"
-                  points={`0,10 ${chartPoints}`}
-                />
-              </svg>
-            </div>
-            <div className="p-4 rounded-2xl bg-secondary/30 border border-border/60 space-y-3">
-              <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                Principal vs Total Interest
-              </p>
-              <div className="h-3.5 w-full rounded-full overflow-hidden flex bg-secondary">
-                <div
-                  className="bg-income h-full"
-                  style={{ width: `${principalRatioPct}%` }}
-                />
-                <div
-                  className="bg-expense h-full"
-                  style={{ width: `${100 - principalRatioPct}%` }}
-                />
-              </div>
-              <div className="flex justify-between text-xs">
-                <span className="text-income font-semibold">
-                  Principal ({principalRatioPct}%): {formatInrPaise(loan.principal_paise)}
-                </span>
-                <span className="text-expense font-semibold">
-                  Interest ({100 - principalRatioPct}%): {formatInrPaise(summary.totalInterestPayablePaise)}
-                </span>
-              </div>
             </div>
           </div>
         )}
 
         {/* Payment History */}
-        {payments.length > 0 && (
-          <div className="space-y-2.5">
-            <h3 className="text-sm font-bold text-foreground">Payment History ({payments.length})</h3>
-            <div className="space-y-2">
-              {payments.map((p) => (
-                <div
-                  key={p.id}
-                  className="flex items-center justify-between px-4 py-2.5 rounded-2xl bg-secondary/30 border border-border/50 text-xs"
-                >
+        <div className="space-y-3">
+          <h3 className="text-sm font-bold text-foreground">Payments</h3>
+          {payments.length === 0 ? (
+            <p className="text-xs text-muted-foreground py-2">No payments recorded yet.</p>
+          ) : (
+            <div className="divide-y divide-border/50 rounded-2xl border border-border/60 bg-secondary/20 px-4">
+              {payments.map((pay) => (
+                <div key={pay.id} className="py-3 flex items-center justify-between gap-3">
                   <div>
-                    <span className="font-bold text-foreground">{p.kind}</span>
-                    {p.part_payment_mode && (
-                      <span className="text-muted-foreground">
-                        {' '}
-                        · {p.part_payment_mode === 'reduce_emi' ? 'Reduce EMI' : 'Reduce Tenure'}
-                      </span>
-                    )}
-                    <p className="text-muted-foreground">{formatLoanDate(p.date)}</p>
+                    <p className="text-sm font-semibold text-foreground">
+                      {formatLoanDate(pay.date)}
+                    </p>
+                    <p className="text-[11px] text-muted-foreground">Payment recorded</p>
                   </div>
                   <div className="flex items-center gap-3">
-                    <span className="font-bold text-income tabular-nums">
-                      {formatInrPaise(p.amount_paise)}
+                    <span className="text-sm font-bold text-income tabular-nums">
+                      {formatInrPaise(pay.amount_paise)}
                     </span>
                     <button
                       type="button"
-                      aria-label="Undo payment"
-                      onClick={() => onDeletePayment(p.id)}
-                      className="p-2 rounded-xl hover:bg-secondary text-muted-foreground"
-                      title="Undo payment & remove linked transaction"
+                      onClick={() => onDeletePayment(pay.id)}
+                      aria-label="Delete payment"
+                      className="p-2 rounded-xl text-expense hover:bg-expense/15"
                     >
-                      <Undo2 className="w-4 h-4" />
+                      <Trash2 className="w-4 h-4" />
                     </button>
                   </div>
                 </div>
               ))}
             </div>
-          </div>
-        )}
-
-        {/* Amortization Schedule Table */}
-        <div className="space-y-2.5">
-          <div className="flex items-center justify-between">
-            <h3 className="text-sm font-bold text-foreground">
-              Amortization Schedule ({summary.schedule.length} installments)
-            </h3>
-            {summary.schedule.length > 12 && (
-              <button
-                type="button"
-                onClick={() => setShowAllRows((prev) => !prev)}
-                className="text-xs font-bold text-accent hover:underline"
-              >
-                {showAllRows ? 'Show compact window' : `Show all ${summary.schedule.length}`}
-              </button>
-            )}
-          </div>
-          <div className="overflow-x-auto rounded-2xl border border-border/70">
-            <table className="w-full text-xs text-left">
-              <thead className="bg-secondary/50 text-muted-foreground uppercase">
-                <tr>
-                  <th className="px-3 py-2.5">#</th>
-                  <th className="px-3 py-2.5">Due Date</th>
-                  <th className="px-3 py-2.5 text-right">Opening</th>
-                  <th className="px-3 py-2.5 text-right">Interest</th>
-                  <th className="px-3 py-2.5 text-right">Principal</th>
-                  <th className="px-3 py-2.5 text-right">EMI</th>
-                  <th className="px-3 py-2.5 text-right">Closing</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border/50 tabular-nums">
-                {visibleSchedule.map((row) => (
-                  <tr
-                    key={row.installmentNumber}
-                    className={
-                      row.isNextDue
-                        ? 'bg-primary/15 font-semibold'
-                        : row.isPaid
-                        ? 'bg-income/5 text-muted-foreground'
-                        : ''
-                    }
-                  >
-                    <td className="px-3 py-2 flex items-center gap-1">
-                      {row.isPaid && <CheckCircle2 className="w-3.5 h-3.5 text-income" />}
-                      {row.installmentNumber}
-                    </td>
-                    <td className="px-3 py-2 whitespace-nowrap">{row.formattedDueDate}</td>
-                    <td className="px-3 py-2 text-right">{formatInrPaise(row.openingBalancePaise)}</td>
-                    <td className="px-3 py-2 text-right text-expense">{formatInrPaise(row.interestPaise)}</td>
-                    <td className="px-3 py-2 text-right text-income">{formatInrPaise(row.principalPaise)}</td>
-                    <td className="px-3 py-2 text-right font-bold">{formatInrPaise(row.emiPaise)}</td>
-                    <td className="px-3 py-2 text-right">{formatInrPaise(row.closingBalancePaise)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          )}
         </div>
       </div>
     </div>

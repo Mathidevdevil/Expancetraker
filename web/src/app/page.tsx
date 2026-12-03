@@ -10,7 +10,7 @@ import {
   computeMonthlyBudgets,
   getCurrentIstYearMonth,
 } from '@/lib/finance-math';
-import { calculateLoanSummary, formatInrPaise, formatLoanDateShort } from '@/lib/loan-calculator';
+import { calculateSimpleLoanSummary, formatInrPaise } from '@/lib/loan-calculator';
 import { CategoryIcon } from '@/components/category-icon';
 import { EditProfileModal } from '@/components/edit-profile-modal';
 import { QuickAddModal } from '@/components/quick-add-modal';
@@ -263,22 +263,23 @@ export default function DashboardPage() {
         </div>
       </div>
 
-      {/* 3b. Loans & EMI Summary Card (only rendered when at least 1 loan exists) */}
+      {/* 3b. Loans Summary Card (only rendered when at least 1 loan exists) */}
       {loans.length > 0 && (() => {
         const summaries = loans.map((l) =>
-          calculateLoanSummary(
+          calculateSimpleLoanSummary(
             l,
             loanPayments.filter((p) => p.loan_id === l.id)
           )
         );
         const activeSummaries = summaries.filter((s) => !s.isClosed);
-        const totalOutstandingPaise = activeSummaries.reduce((sum, s) => sum + s.outstandingPaise, 0);
-        const totalEmiPaise = activeSummaries.reduce((sum, s) => sum + s.effectiveEmiPaise, 0);
-        const nextDueDates = activeSummaries
-          .map((s) => s.nextDueDate)
-          .filter((d): d is string => Boolean(d))
-          .sort();
-        const nextDueFormatted = nextDueDates[0] ? formatLoanDateShort(nextDueDates[0]) : 'Settled';
+        const totalLoanPaise = summaries.reduce((sum, s) => sum + s.totalAmountPaise, 0);
+        const totalRemainingPaise = activeSummaries.reduce((sum, s) => sum + s.remainingPaise, 0);
+        const summaryText =
+          activeSummaries.length > 0
+            ? `${formatInrPaise(totalRemainingPaise)} remaining · ${activeSummaries.length} active ${
+                activeSummaries.length === 1 ? 'loan' : 'loans'
+              } (${formatInrPaise(totalLoanPaise)} total)`
+            : `All ${loans.length} ${loans.length === 1 ? 'loan' : 'loans'} paid off`;
         return (
           <Link
             href="/loans"
@@ -292,10 +293,10 @@ export default function DashboardPage() {
                 </div>
                 <div className="min-w-0">
                   <p className="text-xs font-bold uppercase tracking-wider text-accent">
-                    Loans & EMI
+                    Loans
                   </p>
                   <p className="text-sm font-semibold text-foreground truncate">
-                    Loans & EMI: {formatInrPaise(totalOutstandingPaise)} outstanding · {formatInrPaise(totalEmiPaise)} EMI this month · next due {nextDueFormatted}
+                    {summaryText}
                   </p>
                 </div>
               </div>

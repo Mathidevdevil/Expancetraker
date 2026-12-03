@@ -83,6 +83,14 @@ data class LoanSummary(
     val schedule: List<AmortizationRow>
 )
 
+data class SimpleLoanSummary(
+    val totalAmountPaise: Long,
+    val paidPaise: Long,
+    val remainingPaise: Long,
+    val progressFraction: Float,
+    val isClosed: Boolean
+)
+
 data class PartPaymentPreview(
     val newEmiPaise: Long,
     val newTotalMonths: Int,
@@ -448,4 +456,32 @@ object LoanCalculator {
     }
 
     fun paiseToRupees(paise: Long): Double = paise / 100.0
+
+    /**
+     * Simple loan summary tracking only total loan amount, amount paid, and remaining balance.
+     */
+    fun calculateSimpleSummary(
+        totalAmountPaise: Long,
+        status: String,
+        payments: List<LoanCalcPayment>
+    ): SimpleLoanSummary {
+        val total = max(0L, totalAmountPaise)
+        val rawPaid = payments.sumOf { max(0L, it.amountPaise) }
+        val statusClosed = status.equals("Closed", ignoreCase = true)
+        val isClosed = statusClosed || (total > 0L && rawPaid >= total)
+        val remaining = if (isClosed) 0L else max(0L, total - rawPaid)
+        val effectivePaid = if (statusClosed && rawPaid < total) total else min(total, rawPaid)
+        val progress = if (total > 0L) {
+            (effectivePaid.toDouble() / total.toDouble()).toFloat().coerceIn(0f, 1f)
+        } else {
+            0f
+        }
+        return SimpleLoanSummary(
+            totalAmountPaise = total,
+            paidPaise = effectivePaid,
+            remainingPaise = remaining,
+            progressFraction = progress,
+            isClosed = isClosed
+        )
+    }
 }

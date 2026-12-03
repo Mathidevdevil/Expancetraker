@@ -50,9 +50,10 @@ data class OverviewBudgetSummaryState(
 )
 
 data class LoanOverviewCardState(
-    val totalOutstandingPaise: Long,
-    val totalMonthlyEmiPaise: Long,
-    val nextDueDate: String?,
+    val totalLoanPaise: Long,
+    val totalPaidPaise: Long,
+    val totalRemainingPaise: Long,
+    val activeLoanCount: Int,
     val loanCount: Int
 )
 
@@ -189,41 +190,27 @@ class DashboardViewModel @Inject constructor(
                 if (loans.isEmpty()) {
                     baseState.copy(loanOverview = null)
                 } else {
-                    val today = java.time.LocalDate.now()
                     val paysByLoan = pays.groupBy { it.loanId }
                     val summaries = loans.map { loan ->
                         val loanPays = paysByLoan[loan.id].orEmpty().map {
                             LoanCalcPayment(it.id, it.date, it.amountPaise, it.kind, it.partPaymentMode, it.linkedTransactionId)
                         }
-                        LoanCalculator.calculateSummary(
-                            loan = LoanCalcInput(
-                                id = loan.id,
-                                name = loan.name,
-                                lender = loan.lender,
-                                type = loan.type,
-                                principalPaise = loan.principalPaise,
-                                interestRateBps = loan.interestRateBps,
-                                tenureMonths = loan.tenureMonths,
-                                startDate = loan.startDate,
-                                emiAmountPaise = loan.emiAmountPaise,
-                                isCustomEmi = loan.isCustomEmi,
-                                emiDueDay = loan.emiDueDay,
-                                status = loan.status,
-                                rateChanges = LoansViewModel.decodeRateChanges(loan.rateChangesJson)
-                            ),
-                            payments = loanPays,
-                            today = today
+                        LoanCalculator.calculateSimpleSummary(
+                            totalAmountPaise = loan.principalPaise,
+                            status = loan.status,
+                            payments = loanPays
                         )
                     }
                     val activeSummaries = summaries.filter { !it.isClosed }
-                    val totalOutstanding = activeSummaries.sumOf { it.outstandingPaise }
-                    val totalEmi = activeSummaries.sumOf { it.effectiveEmiPaise }
-                    val nextDue = activeSummaries.mapNotNull { it.nextDueDate }.minOrNull()
+                    val totalLoan = summaries.sumOf { it.totalAmountPaise }
+                    val totalPaid = summaries.sumOf { it.paidPaise }
+                    val totalRemaining = activeSummaries.sumOf { it.remainingPaise }
                     baseState.copy(
                         loanOverview = LoanOverviewCardState(
-                            totalOutstandingPaise = totalOutstanding,
-                            totalMonthlyEmiPaise = totalEmi,
-                            nextDueDate = nextDue,
+                            totalLoanPaise = totalLoan,
+                            totalPaidPaise = totalPaid,
+                            totalRemainingPaise = totalRemaining,
+                            activeLoanCount = activeSummaries.size,
                             loanCount = loans.size
                         )
                     )
@@ -234,14 +221,8 @@ class DashboardViewModel @Inject constructor(
         }
     }
 
-    fun initLoansSideEffects(appContext: android.content.Context) {
-        viewModelScope.launch {
-            repository.autoMarkDueEmisIfEnabled()
-            val loans = repository.allLoans.first()
-            if (loans.any { it.reminderEnabled }) {
-                LoanReminderWorker.scheduleDaily9Am(appContext)
-            }
-        }
+    fun initLoansSideEffects(@Suppress("UNUSED_PARAMETER") appContext: android.content.Context) {
+        // Simplified Loan Tracker does not run automatic EMI expenses or EMI reminders.
     }
 
     val themeId: StateFlow<AppThemeId> = repository.themeId

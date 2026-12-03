@@ -365,10 +365,14 @@ fun DashboardScreen(
             }
         }
 
-        // 3b. Loans & EMI Summary Card (shown only when at least 1 loan exists)
+        // 3b. Loans Summary Card (shown only when at least 1 loan exists)
         state.loanOverview?.let { loanCard ->
             item {
-                val nextDueFormatted = loanCard.nextDueDate?.let { LoanCalculator.formatDateShort(it) } ?: "Settled"
+                val summaryLine = if (loanCard.activeLoanCount > 0) {
+                    "${LoanCalculator.formatInrPaise(loanCard.totalRemainingPaise)} remaining · ${loanCard.activeLoanCount} active ${if (loanCard.activeLoanCount == 1) "loan" else "loans"} (${LoanCalculator.formatInrPaise(loanCard.totalLoanPaise)} total)"
+                } else {
+                    "All ${loanCard.loanCount} ${if (loanCard.loanCount == 1) "loan" else "loans"} paid off"
+                }
                 GlassCard(
                     isDark = isDark,
                     onClick = onNavigateToLoans,
@@ -393,7 +397,7 @@ fun DashboardScreen(
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
                                         imageVector = Icons.Default.AccountBalance,
-                                        contentDescription = "Loans & EMI",
+                                        contentDescription = "Loans",
                                         tint = swColors.accent,
                                         modifier = Modifier.size(20.dp)
                                     )
@@ -402,13 +406,13 @@ fun DashboardScreen(
                             Spacer(modifier = Modifier.width(12.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "Loans & EMI",
+                                    text = "Loans",
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.Bold,
                                     color = swColors.accent
                                 )
                                 Text(
-                                    text = "Loans & EMI: ${LoanCalculator.formatInrPaise(loanCard.totalOutstandingPaise)} outstanding · ${LoanCalculator.formatInrPaise(loanCard.totalMonthlyEmiPaise)} EMI this month · next due $nextDueFormatted",
+                                    text = summaryLine,
                                     style = MaterialTheme.typography.bodySmall,
                                     fontWeight = FontWeight.SemiBold,
                                     color = swColors.textPrimary,
@@ -419,7 +423,7 @@ fun DashboardScreen(
                         }
                         Icon(
                             imageVector = Icons.Default.ChevronRight,
-                            contentDescription = "Open Loans & EMI",
+                            contentDescription = "Open Loans",
                             tint = swColors.textMuted
                         )
                     }

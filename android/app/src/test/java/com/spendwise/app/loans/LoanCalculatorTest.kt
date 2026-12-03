@@ -194,4 +194,32 @@ class LoanCalculatorTest {
         assertEquals(initialSummary.outstandingPaise, afterUndo.outstandingPaise)
         assertEquals(0, afterUndo.paidInstallmentsCount)
     }
+
+    @Test
+    fun simpleLoanSummaryTracksTotalPaidAndRemainingWithoutEmi() {
+        val total = 5_00_000_00L
+        val pays = listOf(
+            LoanCalcPayment(id = "p1", date = "2026-03-01", amountPaise = 1_25_000_00L, kind = "Part-payment"),
+            LoanCalcPayment(id = "p2", date = "2026-04-01", amountPaise = 75_000_00L, kind = "Part-payment")
+        )
+        val partial = LoanCalculator.calculateSimpleSummary(total, "Active", pays)
+        assertEquals(5_00_000_00L, partial.totalAmountPaise)
+        assertEquals(2_00_000_00L, partial.paidPaise)
+        assertEquals(3_00_000_00L, partial.remainingPaise)
+        assertFalse(partial.isClosed)
+
+        val closedByStatus = LoanCalculator.calculateSimpleSummary(total, "Closed", emptyList())
+        assertTrue(closedByStatus.isClosed)
+        assertEquals(0L, closedByStatus.remainingPaise)
+        assertEquals(5_00_000_00L, closedByStatus.paidPaise)
+
+        val paidInFull = LoanCalculator.calculateSimpleSummary(
+            total,
+            "Active",
+            listOf(LoanCalcPayment(id = "p3", date = "2026-05-01", amountPaise = 5_50_000_00L, kind = "Part-payment"))
+        )
+        assertTrue(paidInFull.isClosed)
+        assertEquals(0L, paidInFull.remainingPaise)
+        assertEquals(5_00_000_00L, paidInFull.paidPaise)
+    }
 }

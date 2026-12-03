@@ -2,8 +2,6 @@ package com.spendwise.app.ui.loans
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -11,7 +9,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.filled.AccountBalance
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -20,8 +19,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -31,21 +28,18 @@ import com.spendwise.app.loans.LoanCalculator
 import com.spendwise.app.ui.components.glass.GlassCard
 import com.spendwise.app.ui.components.glass.GlassGradientButton
 import com.spendwise.app.ui.components.glass.GlassIconButton
-import com.spendwise.app.ui.components.glass.GlassSecondaryButton
-import com.spendwise.app.ui.theme.*
+import com.spendwise.app.ui.theme.spendwiseColors
 import java.util.Locale
 
 @Composable
 fun LoansScreen(
     viewModel: LoansViewModel,
     onBack: () -> Unit,
-    onOpenLoanDetail: (String) -> Unit,
-    onOpenCalculator: () -> Unit
+    onOpenLoanDetail: (String) -> Unit
 ) {
     val state by viewModel.uiState.collectAsState()
     val colors = MaterialTheme.spendwiseColors
     val isDark = colors.isDark
-    val context = LocalContext.current
 
     var showAddSheet by remember { mutableStateOf(false) }
     var editingLoan by remember { mutableStateOf<LoanEntity?>(null) }
@@ -83,7 +77,7 @@ fun LoansScreen(
                         Spacer(modifier = Modifier.width(12.dp))
                         Column {
                             Text(
-                                text = "EMI & Loans",
+                                text = "Loans",
                                 style = MaterialTheme.typography.headlineSmall,
                                 fontWeight = FontWeight.Bold,
                                 color = colors.textPrimary
@@ -96,32 +90,19 @@ fun LoansScreen(
                         }
                     }
 
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        GlassIconButton(
-                            onClick = onOpenCalculator,
-                            size = 48.dp,
-                            isDark = isDark
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Calculate,
-                                contentDescription = "EMI Calculator",
-                                tint = colors.accentGoldText
-                            )
-                        }
-                        GlassIconButton(
-                            onClick = {
-                                editingLoan = null
-                                showAddSheet = true
-                            },
-                            size = 48.dp,
-                            isDark = isDark
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Add,
-                                contentDescription = "Add loan",
-                                tint = colors.accentGoldText
-                            )
-                        }
+                    GlassIconButton(
+                        onClick = {
+                            editingLoan = null
+                            showAddSheet = true
+                        },
+                        size = 48.dp,
+                        isDark = isDark
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Add,
+                            contentDescription = "Add loan",
+                            tint = colors.accentGoldText
+                        )
                     }
                 }
             }
@@ -136,7 +117,7 @@ fun LoansScreen(
                 ) {
                     Column(modifier = Modifier.padding(20.dp)) {
                         Text(
-                            text = "TOTAL OUTSTANDING PRINCIPAL",
+                            text = "TOTAL LOAN REMAINING",
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
                             letterSpacing = 1.sp,
@@ -144,7 +125,7 @@ fun LoansScreen(
                         )
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(
-                            text = LoanCalculator.formatInrPaise(state.totalOutstandingPaise),
+                            text = LoanCalculator.formatInrPaise(state.totalRemainingPaise),
                             style = MaterialTheme.typography.headlineLarge,
                             fontWeight = FontWeight.ExtraBold,
                             color = colors.textPrimary
@@ -156,56 +137,28 @@ fun LoansScreen(
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "Monthly EMI",
+                                    text = "Total Loan",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = colors.textSecondary
                                 )
                                 Text(
-                                    text = LoanCalculator.formatInrPaise(state.totalMonthlyEmiPaise),
+                                    text = LoanCalculator.formatInrPaise(state.totalLoanAmountPaise),
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold,
-                                    color = colors.accentGoldText
+                                    color = colors.textPrimary
                                 )
                             }
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "Active Loans",
+                                    text = "Total Paid",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = colors.textSecondary
                                 )
                                 Text(
-                                    text = "${state.activeLoanCount}",
+                                    text = LoanCalculator.formatInrPaise(state.totalPaidPaise),
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold,
-                                    color = colors.textPrimary
-                                )
-                            }
-                        }
-                        Spacer(modifier = Modifier.height(12.dp))
-                        val ratioText = state.emiToIncomePercent?.let { pct ->
-                            String.format(Locale.US, "EMI is %.1f%% of this month's income", pct)
-                        } ?: "EMI is - of this month's income"
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = colors.inputFill,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Insights,
-                                    contentDescription = "Income ratio",
-                                    tint = colors.accentGoldText,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    text = ratioText,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = colors.textPrimary
+                                    color = colors.income
                                 )
                             }
                         }
@@ -213,9 +166,9 @@ fun LoansScreen(
                 }
             }
 
-            // Outstanding by Loan Stacked Breakdown
-            val activeLoans = state.items.filter { !it.summary.isClosed && it.summary.outstandingPaise > 0L }
-            if (activeLoans.isNotEmpty() && state.totalOutstandingPaise > 0L) {
+            // Remaining by Loan Stacked Breakdown
+            val activeLoans = state.items.filter { !it.summary.isClosed && it.summary.remainingPaise > 0L }
+            if (activeLoans.isNotEmpty() && state.totalRemainingPaise > 0L) {
                 item {
                     GlassCard(
                         modifier = Modifier.fillMaxWidth(),
@@ -223,7 +176,7 @@ fun LoansScreen(
                     ) {
                         Column(modifier = Modifier.padding(16.dp)) {
                             Text(
-                                text = "Outstanding by Loan",
+                                text = "Remaining by Loan",
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = colors.textPrimary
@@ -235,10 +188,10 @@ fun LoansScreen(
                                     .height(14.dp)
                                     .clip(RoundedCornerShape(7.dp))
                             ) {
-                                val total = state.totalOutstandingPaise.toFloat().coerceAtLeast(1f)
+                                val total = state.totalRemainingPaise.toFloat().coerceAtLeast(1f)
                                 var currentX = 0f
                                 activeLoans.forEachIndexed { idx, item ->
-                                    val sliceW = (item.summary.outstandingPaise.toFloat() / total) * size.width
+                                    val sliceW = (item.summary.remainingPaise.toFloat() / total) * size.width
                                     val barColor = colors.categoryColors[idx % colors.categoryColors.size]
                                     drawRoundRect(
                                         color = barColor,
@@ -252,7 +205,7 @@ fun LoansScreen(
                             Spacer(modifier = Modifier.height(12.dp))
                             activeLoans.forEachIndexed { idx, item ->
                                 val barColor = colors.categoryColors[idx % colors.categoryColors.size]
-                                val share = (item.summary.outstandingPaise * 100.0) / state.totalOutstandingPaise
+                                val share = (item.summary.remainingPaise * 100.0) / state.totalRemainingPaise
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -280,7 +233,7 @@ fun LoansScreen(
                                         )
                                     }
                                     Text(
-                                        text = "${LoanCalculator.formatInrPaise(item.summary.outstandingPaise)} (${String.format(Locale.US, "%.0f%%", share)})",
+                                        text = "${LoanCalculator.formatInrPaise(item.summary.remainingPaise)} (${String.format(Locale.US, "%.0f%%", share)})",
                                         style = MaterialTheme.typography.bodySmall,
                                         fontWeight = FontWeight.SemiBold,
                                         color = colors.textSecondary
@@ -292,123 +245,17 @@ fun LoansScreen(
                 }
             }
 
-            // Upcoming EMIs (next 30 days)
-            if (state.upcomingEmis.isNotEmpty()) {
-                item {
-                    GlassCard(
-                        modifier = Modifier.fillMaxWidth(),
-                        isDark = isDark
-                    ) {
-                        Column(modifier = Modifier.padding(16.dp)) {
-                            Text(
-                                text = "Upcoming EMIs (Next 30 Days)",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = colors.textPrimary
-                            )
-                            Spacer(modifier = Modifier.height(10.dp))
-                            state.upcomingEmis.forEachIndexed { idx, upcoming ->
-                                if (idx > 0) {
-                                    HorizontalDivider(
-                                        color = colors.surfaceBorder,
-                                        modifier = Modifier.padding(vertical = 8.dp)
-                                    )
-                                }
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .defaultMinSize(minHeight = 48.dp)
-                                        .clickable { onOpenLoanDetail(upcoming.loan.id) },
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Text(
-                                                text = upcoming.loan.name,
-                                                style = MaterialTheme.typography.bodyMedium,
-                                                fontWeight = FontWeight.SemiBold,
-                                                color = colors.textPrimary,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                            if (upcoming.isOverdue) {
-                                                Spacer(modifier = Modifier.width(8.dp))
-                                                Surface(
-                                                    shape = RoundedCornerShape(8.dp),
-                                                    color = colors.expense.copy(alpha = 0.18f)
-                                                ) {
-                                                    Text(
-                                                        text = "Overdue",
-                                                        style = MaterialTheme.typography.labelSmall,
-                                                        fontWeight = FontWeight.Bold,
-                                                        color = colors.expense,
-                                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
-                                                    )
-                                                }
-                                            }
-                                        }
-                                        Text(
-                                            text = "Due ${LoanCalculator.formatDateDisplay(upcoming.dueDate)}",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = if (upcoming.isOverdue) colors.expense else colors.textSecondary
-                                        )
-                                    }
-
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Text(
-                                            text = LoanCalculator.formatInrPaise(upcoming.amountPaise),
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            fontWeight = FontWeight.Bold,
-                                            color = colors.textPrimary
-                                        )
-                                        Spacer(modifier = Modifier.width(8.dp))
-                                        TextButton(
-                                            onClick = {
-                                                viewModel.markEmiPaid(
-                                                    loan = upcoming.loan,
-                                                    amountPaise = upcoming.amountPaise,
-                                                    date = upcoming.dueDate
-                                                )
-                                            },
-                                            modifier = Modifier.defaultMinSize(minHeight = 48.dp)
-                                        ) {
-                                            Text(
-                                                text = "Mark Paid",
-                                                color = colors.accentGoldText,
-                                                fontWeight = FontWeight.Bold
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            // Action Buttons Row
+            // Action Button
             item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    GlassGradientButton(
-                        text = "+ Add loan",
-                        onClick = {
-                            editingLoan = null
-                            showAddSheet = true
-                        },
-                        isDark = isDark,
-                        modifier = Modifier.weight(1f)
-                    )
-                    GlassSecondaryButton(
-                        text = "Calculator",
-                        onClick = onOpenCalculator,
-                        isDark = isDark,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
+                GlassGradientButton(
+                    text = "+ Add loan",
+                    onClick = {
+                        editingLoan = null
+                        showAddSheet = true
+                    },
+                    isDark = isDark,
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
 
             // Empty State or Loan Cards
@@ -439,7 +286,7 @@ fun LoansScreen(
                             )
                             Spacer(modifier = Modifier.height(6.dp))
                             Text(
-                                text = "Add your home, car, personal or credit card EMIs to track schedules, part-payments and interest saved.",
+                                text = "Add your loans to see how much loan is remaining and record payments.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = colors.textSecondary
                             )
@@ -471,10 +318,9 @@ fun LoansScreen(
     if (showAddSheet) {
         AddEditLoanSheet(
             initialLoan = editingLoan,
-            isFirstReminderCandidate = state.items.none { it.entity.reminderEnabled },
             onDismiss = { showAddSheet = false },
             onSave = { savedLoan ->
-                viewModel.saveLoan(savedLoan, context.applicationContext)
+                viewModel.saveLoan(savedLoan)
                 showAddSheet = false
             }
         )
@@ -489,6 +335,7 @@ private fun LoanSummaryCard(
 ) {
     val colors = MaterialTheme.spendwiseColors
     val summary = item.summary
+    val subtitle = item.entity.lender.trim()
     GlassCard(
         modifier = Modifier.fillMaxWidth(),
         isDark = isDark,
@@ -512,7 +359,7 @@ private fun LoanSummaryCard(
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 imageVector = Icons.Default.AccountBalance,
-                                contentDescription = item.entity.type,
+                                contentDescription = item.entity.name,
                                 tint = colors.accentGoldText
                             )
                         }
@@ -527,37 +374,31 @@ private fun LoanSummaryCard(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
-                        Text(
-                            text = "${item.entity.lender} · ${item.entity.type}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = colors.textSecondary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
+                        if (subtitle.isNotBlank()) {
+                            Text(
+                                text = subtitle,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.textSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
                 }
 
                 Surface(
                     shape = RoundedCornerShape(10.dp),
-                    color = when {
-                        summary.isClosed -> colors.income.copy(alpha = 0.18f)
-                        summary.isOverdue -> colors.expense.copy(alpha = 0.18f)
-                        else -> colors.accentGoldText.copy(alpha = 0.14f)
+                    color = if (summary.isClosed) {
+                        colors.income.copy(alpha = 0.18f)
+                    } else {
+                        colors.accentGoldText.copy(alpha = 0.14f)
                     }
                 ) {
                     Text(
-                        text = when {
-                            summary.isClosed -> "Closed"
-                            summary.isOverdue -> "Overdue"
-                            else -> "Active"
-                        },
+                        text = if (summary.isClosed) "Paid Off" else "Active",
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold,
-                        color = when {
-                            summary.isClosed -> colors.income
-                            summary.isOverdue -> colors.expense
-                            else -> colors.accentGoldText
-                        },
+                        color = if (summary.isClosed) colors.income else colors.accentGoldText,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                     )
                 }
@@ -570,12 +411,12 @@ private fun LoanSummaryCard(
             ) {
                 Column {
                     Text(
-                        text = "Outstanding",
+                        text = "Total Loan",
                         style = MaterialTheme.typography.labelSmall,
                         color = colors.textSecondary
                     )
                     Text(
-                        text = LoanCalculator.formatInrPaise(summary.outstandingPaise),
+                        text = LoanCalculator.formatInrPaise(summary.totalAmountPaise),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = colors.textPrimary
@@ -583,29 +424,28 @@ private fun LoanSummaryCard(
                 }
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
-                        text = "Monthly EMI",
+                        text = "Paid",
                         style = MaterialTheme.typography.labelSmall,
                         color = colors.textSecondary
                     )
                     Text(
-                        text = LoanCalculator.formatInrPaise(summary.effectiveEmiPaise),
+                        text = LoanCalculator.formatInrPaise(summary.paidPaise),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
-                        color = colors.accentGoldText
+                        color = colors.income
                     )
                 }
                 Column(horizontalAlignment = Alignment.End) {
                     Text(
-                        text = if (summary.isClosed) "Closed on" else "Next due",
+                        text = "Remaining",
                         style = MaterialTheme.typography.labelSmall,
                         color = colors.textSecondary
                     )
                     Text(
-                        text = (if (summary.isClosed) summary.loanFreeDate else summary.nextDueDate)
-                            ?.let { LoanCalculator.formatDateDisplay(it) } ?: "-",
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = if (summary.isOverdue) colors.expense else colors.textPrimary
+                        text = LoanCalculator.formatInrPaise(summary.remainingPaise),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = if (summary.isClosed) colors.income else colors.accentGoldText
                     )
                 }
             }
@@ -627,12 +467,12 @@ private fun LoanSummaryCard(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(
-                    text = "$pct% principal repaid",
+                    text = "$pct% paid",
                     style = MaterialTheme.typography.labelSmall,
                     color = colors.textSecondary
                 )
                 Text(
-                    text = "${LoanCalculator.formatInrPaise(summary.principalPaidPaise)} / ${LoanCalculator.formatInrPaise(item.entity.principalPaise)}",
+                    text = "${LoanCalculator.formatInrPaise(summary.paidPaise)} / ${LoanCalculator.formatInrPaise(summary.totalAmountPaise)}",
                     style = MaterialTheme.typography.labelSmall,
                     color = colors.textSecondary
                 )
