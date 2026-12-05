@@ -1,5 +1,5 @@
 /** @type {import('next').NextConfig} */
-const cspReportOnly = [
+const cspPolicy = [
   "default-src 'self'",
   "script-src 'self' 'unsafe-inline' https://accounts.google.com https://apis.google.com",
   "style-src 'self' 'unsafe-inline' https://accounts.google.com",
@@ -35,8 +35,8 @@ const securityHeaders = [
     value: 'DENY',
   },
   {
-    key: 'Content-Security-Policy-Report-Only',
-    value: cspReportOnly,
+    key: 'Content-Security-Policy',
+    value: cspPolicy,
   },
 ];
 

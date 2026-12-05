@@ -2,6 +2,7 @@ package com.spendwise.app.data.remote
 
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
@@ -24,6 +25,7 @@ import java.io.File
 import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
+import java.security.MessageDigest
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -33,7 +35,8 @@ data class AppUpdateInfo(
     @SerialName("version_name") val versionName: String,
     @SerialName("apk_url") val apkUrl: String,
     val changelog: String? = null,
-    @SerialName("is_mandatory") val isMandatory: Boolean = false
+    @SerialName("is_mandatory") val isMandatory: Boolean = false,
+    val sha256: String? = null
 )
 
 sealed class UpdateDownloadState {
@@ -141,29 +144,110 @@ class UpdateManager @Inject constructor(
         return@withContext null
     }
 
-    private val allowedOtaHosts = setOf(
-        "raw.githubusercontent.com",
-        "github.com",
-        "objects.githubusercontent.com",
-        "release-assets.githubusercontent.com"
-    )
+    companion object {
+        private val allowedInitialOtaHosts = setOf(
+            "raw.githubusercontent.com",
+            "github.com"
+        )
 
-    internal fun isTrustedOtaUrl(rawUrl: String?): Boolean {
-        if (rawUrl.isNullOrBlank()) return false
-        val parsed = runCatching { URL(rawUrl) }.getOrNull() ?: return false
-        if (!parsed.protocol.equals("https", ignoreCase = true)) return false
-        val host = parsed.host.lowercase()
-        return allowedOtaHosts.any { host == it || host.endsWith(".$it") }
+        private val allowedRedirectOtaHosts = setOf(
+            "raw.githubusercontent.com",
+            "github.com",
+            "objects.githubusercontent.com",
+            "release-assets.githubusercontent.com"
+        )
+
+        internal fun isTrustedOtaUrl(rawUrl: String?, allowCdnRedirectHost: Boolean = false): Boolean {
+            if (rawUrl.isNullOrBlank()) return false
+            val parsed = runCatching { URL(rawUrl) }.getOrNull() ?: return false
+            if (!parsed.protocol.equals("https", ignoreCase = true)) return false
+            val host = parsed.host.lowercase()
+            val allowedHosts = if (allowCdnRedirectHost) allowedRedirectOtaHosts else allowedInitialOtaHosts
+            if (allowedHosts.none { host == it || host.endsWith(".$it") }) return false
+
+            // Scope GitHub URLs strictly to the official Spendwise repository
+            if (host == "raw.githubusercontent.com" || host == "github.com") {
+                val path = parsed.path ?: ""
+                return path.startsWith("/Mathidevdevil/Expancetraker/", ignoreCase = true)
+            }
+            return true
+        }
+    }
+
+    internal fun sha256Hex(file: File): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        file.inputStream().use { input ->
+            val buf = ByteArray(8192)
+            var read: Int
+            while (input.read(buf).also { read = it } != -1) {
+                digest.update(buf, 0, read)
+            }
+        }
+        return digest.digest().joinToString("") { "%02x".format(it) }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun extractPackageSigningCertDigests(packageInfo: android.content.pm.PackageInfo?): Set<String> {
+        if (packageInfo == null) return emptySet()
+        val signatures = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            packageInfo.signingInfo?.let { info ->
+                if (info.hasMultipleSigners()) info.apkContentsSigners else info.signingCertificateHistory
+            }
+        } else {
+            packageInfo.signatures
+        } ?: return emptySet()
+
+        return signatures.map { sig ->
+            val d = MessageDigest.getInstance("SHA-256").digest(sig.toByteArray())
+            d.joinToString("") { "%02x".format(it) }
+        }.toSet()
+    }
+
+    private fun verifyDownloadedApk(apkFile: File, expectedSha256: String?): String? {
+        if (!apkFile.exists() || apkFile.length() <= 0L) {
+            return "Downloaded update file is empty."
+        }
+        val cleanHash = expectedSha256?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }
+        if (cleanHash != null) {
+            if (!cleanHash.matches(Regex("^[0-9a-f]{64}$"))) {
+                return "Invalid update checksum format."
+            }
+            val actualHash = sha256Hex(apkFile)
+            if (actualHash != cleanHash) {
+                return "Update checksum verification failed."
+            }
+        }
+
+        val pm = context.packageManager
+        val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            PackageManager.GET_SIGNING_CERTIFICATES
+        } else {
+            @Suppress("DEPRECATION")
+            PackageManager.GET_SIGNATURES
+        }
+        val archiveInfo = pm.getPackageArchiveInfo(apkFile.absolutePath, flags)
+            ?: return "Downloaded APK archive could not be parsed."
+        if (archiveInfo.packageName != context.packageName) {
+            return "Downloaded APK package name mismatch."
+        }
+        val installedInfo = runCatching { pm.getPackageInfo(context.packageName, flags) }.getOrNull()
+        val installedCerts = extractPackageSigningCertDigests(installedInfo)
+        val archiveCerts = extractPackageSigningCertDigests(archiveInfo)
+        if (installedCerts.isNotEmpty() && archiveCerts.isNotEmpty() && archiveCerts.none { it in installedCerts }) {
+            return "Update signing certificate does not match installed app."
+        }
+        return null
     }
 
     /**
-     * Downloads the APK file over HTTPS from trusted release hosts and triggers the installer.
+     * Downloads the APK file over HTTPS from the official release repo,
+     * verifies SHA-256 & signing certificate, and triggers the installer.
      */
-    suspend fun downloadAndInstallApk(apkUrl: String) = withContext(Dispatchers.IO) {
+    suspend fun downloadAndInstallApk(apkUrl: String, expectedSha256: String? = null) = withContext(Dispatchers.IO) {
         _downloadState.value = UpdateDownloadState.Downloading(0f)
         var connection: HttpURLConnection? = null
         try {
-            if (!isTrustedOtaUrl(apkUrl)) {
+            if (!isTrustedOtaUrl(apkUrl, allowCdnRedirectHost = false)) {
                 _downloadState.value = UpdateDownloadState.Error("Untrusted or non-HTTPS update URL.")
                 return@withContext
             }
@@ -180,7 +264,7 @@ class UpdateManager @Inject constructor(
             while ((code == HttpURLConnection.HTTP_MOVED_TEMP || code == HttpURLConnection.HTTP_MOVED_PERM || code == 307 || code == 308) && hops < 4) {
                 val newUrl = activeConn.getHeaderField("Location")
                 activeConn.disconnect()
-                if (!isTrustedOtaUrl(newUrl)) {
+                if (!isTrustedOtaUrl(newUrl, allowCdnRedirectHost = true)) {
                     _downloadState.value = UpdateDownloadState.Error("Blocked untrusted redirect URL.")
                     return@withContext
                 }
@@ -194,7 +278,17 @@ class UpdateManager @Inject constructor(
                 hops++
             }
 
+            if (code != HttpURLConnection.HTTP_OK) {
+                _downloadState.value = UpdateDownloadState.Error("Update download failed (HTTP $code).")
+                return@withContext
+            }
+
+            val maxApkBytes = 100L * 1024L * 1024L
             val fileLength = activeConn.contentLength
+            if (fileLength > maxApkBytes) {
+                _downloadState.value = UpdateDownloadState.Error("Update file exceeds safe size limit.")
+                return@withContext
+            }
             val destinationFile = File(context.cacheDir, "spendwise_update.apk")
             if (destinationFile.exists()) destinationFile.delete()
 
@@ -205,6 +299,9 @@ class UpdateManager @Inject constructor(
                     var count: Int
                     while (input.read(data).also { count = it } != -1) {
                         total += count
+                        if (total > maxApkBytes) {
+                            throw IllegalStateException("Update file exceeded size limit.")
+                        }
                         output.write(data, 0, count)
                         if (fileLength > 0) {
                             val progress = total.toFloat() / fileLength.toFloat()
@@ -212,6 +309,13 @@ class UpdateManager @Inject constructor(
                         }
                     }
                 }
+            }
+
+            val verificationError = verifyDownloadedApk(destinationFile, expectedSha256)
+            if (verificationError != null) {
+                destinationFile.delete()
+                _downloadState.value = UpdateDownloadState.Error(verificationError)
+                return@withContext
             }
 
             _downloadState.value = UpdateDownloadState.ReadyToInstall

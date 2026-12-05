@@ -1830,9 +1830,9 @@ class FinanceRepository @Inject constructor(
             writer.write("Date,Type,Category,Trip,Amount,Payment Method,Note\n")
             for (item in transactions) {
                 val t = item.transaction
-                val catName = (item.category?.name ?: "").replace("\"", "\"\"")
-                val tripDest = (item.trip?.destination ?: "").replace("\"", "\"\"")
-                val cleanNote = (t.note ?: "").replace("\"", "\"\"")
+                val catName = com.spendwise.app.util.ReportExportManager.sanitizeCsvCell(item.category?.name ?: "").replace("\"", "\"\"")
+                val tripDest = com.spendwise.app.util.ReportExportManager.sanitizeCsvCell(item.trip?.destination ?: "").replace("\"", "\"\"")
+                val cleanNote = com.spendwise.app.util.ReportExportManager.sanitizeCsvCell(t.note ?: "").replace("\"", "\"\"")
                 writer.write("${t.date},${t.type},\"$catName\",\"$tripDest\",${t.amount},${t.paymentMethod},\"$cleanNote\"\n")
             }
         }

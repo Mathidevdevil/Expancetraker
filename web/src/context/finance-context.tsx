@@ -41,6 +41,7 @@ import {
   type BudgetPlannerRowDraft,
 } from '@/lib/finance-math';
 import { DEFAULT_CATEGORIES, INITIAL_TRANSACTIONS, INITIAL_BUDGETS, INITIAL_TRIPS } from '@/lib/supabase/mock-data';
+import { sanitizeCsvCell } from '@/lib/security';
 import { createClient, isSupabaseConfigured } from '@/lib/supabase/client';
 
 export interface UserProfile {
@@ -1418,9 +1419,9 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
       if (t.type === 'income') totalIncome += t.amount;
       else totalExpense += t.amount;
 
-      const cat = (t.category_id ? categoryMap.get(t.category_id) || 'General' : 'General').replace(/"/g, '""');
-      const trip = (t.trip_id ? tripMap.get(t.trip_id) || '-' : '-').replace(/"/g, '""');
-      const note = (t.note || '').replace(/"/g, '""');
+      const cat = sanitizeCsvCell(t.category_id ? categoryMap.get(t.category_id) || 'General' : 'General').replace(/"/g, '""');
+      const trip = sanitizeCsvCell(t.trip_id ? tripMap.get(t.trip_id) || '-' : '-').replace(/"/g, '""');
+      const note = sanitizeCsvCell(t.note || '').replace(/"/g, '""');
 
       return [
         t.date,
@@ -1428,7 +1429,7 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
         `"${cat}"`,
         `"${trip}"`,
         t.amount.toFixed(2),
-        `"${currency.symbol}"`,
+        `"${sanitizeCsvCell(currency.symbol).replace(/"/g, '""')}"`,
         t.payment_method.toUpperCase(),
         `"${note}"`,
       ].join(',');
@@ -1438,7 +1439,7 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
     const summaryRows = [
       '',
       '--- Financial Summary ---',
-      `Report Period,"${periodTitle}"`,
+      `Report Period,"${sanitizeCsvCell(periodTitle).replace(/"/g, '""')}"`,
       `Total Inflow,${totalIncome.toFixed(2)}`,
       `Total Outflow,${totalExpense.toFixed(2)}`,
       `Net Balance,${net.toFixed(2)}`,
@@ -1480,7 +1481,12 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
     const savingsRate = totalIncome > 0 ? Math.round((netSavings / totalIncome) * 100) : 0;
     const generatedAt = new Date().toISOString().replace('T', ' ').substring(0, 16);
 
-    const escapeXml = (s: string) => (s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    const escapeXml = (s: string) =>
+      sanitizeCsvCell(s || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
 
     let categoryRows = '';
     Array.from(catSpendMap.entries()).sort((a, b) => b[1] - a[1]).forEach(([name, spent]) => {

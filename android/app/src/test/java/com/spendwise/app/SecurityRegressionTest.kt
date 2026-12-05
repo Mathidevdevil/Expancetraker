@@ -4,6 +4,8 @@ import android.content.SharedPreferences
 import com.spendwise.app.data.local.SecurePrefsHelper
 import com.spendwise.app.data.local.TextEncryptor
 import com.spendwise.app.data.model.CategoryEntity
+import com.spendwise.app.data.remote.UpdateManager
+import com.spendwise.app.util.ReportExportManager
 import com.spendwise.app.voice.VoiceTransactionParser
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
@@ -112,5 +114,46 @@ class SecurityRegressionTest {
         assertEquals(320.0, res.amount!!, 0.01)
         assertEquals("Food & Dining", res.categoryName)
         assertFalse(res.usedSmartParser)
+    }
+
+    @Test
+    fun csvSanitizerNeutralizesFormulasWhilePreservingNormalValues() {
+        assertEquals("'=CMD()", ReportExportManager.sanitizeCsvCell("=CMD()"))
+        assertEquals("'+1+1", ReportExportManager.sanitizeCsvCell("+1+1"))
+        assertEquals("'-SUM(A1)", ReportExportManager.sanitizeCsvCell("-SUM(A1)"))
+        assertEquals("'@SUM(A1)", ReportExportManager.sanitizeCsvCell("@SUM(A1)"))
+        assertEquals("-", ReportExportManager.sanitizeCsvCell("-"))
+        assertEquals("Groceries & Vegetables", ReportExportManager.sanitizeCsvCell("Groceries & Vegetables"))
+    }
+
+    @Test
+    fun otaUrlAllowlistScopesGitHubHostsToOfficialRepoOverHttps() {
+        assertTrue(
+            UpdateManager.isTrustedOtaUrl(
+                "https://raw.githubusercontent.com/Mathidevdevil/Expancetraker/main/release/spendwise-v1.3.4.apk"
+            )
+        )
+        assertFalse(
+            UpdateManager.isTrustedOtaUrl(
+                "https://raw.githubusercontent.com/attacker/malicious-repo/main/app.apk"
+            )
+        )
+        assertFalse(
+            UpdateManager.isTrustedOtaUrl(
+                "http://raw.githubusercontent.com/Mathidevdevil/Expancetraker/main/app.apk"
+            )
+        )
+        assertFalse(
+            UpdateManager.isTrustedOtaUrl(
+                "https://objects.githubusercontent.com/some-blob",
+                allowCdnRedirectHost = false
+            )
+        )
+        assertTrue(
+            UpdateManager.isTrustedOtaUrl(
+                "https://objects.githubusercontent.com/some-blob",
+                allowCdnRedirectHost = true
+            )
+        )
     }
 }

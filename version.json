@@ -1,7 +1,8 @@
 {
-  "version_code": 21,
-  "version_name": "1.3.3",
-  "apk_url": "https://raw.githubusercontent.com/Mathidevdevil/Expancetraker/main/release/spendwise-v1.3.3.apk",
-  "changelog": "• Simplified Loans tracker: removed complex EMI schedules, interest rates, tenure, and EMI calculator\n• Clean Loans screen showing Total Loan Remaining, Total Loan, Total Paid, and per-loan remaining progress\n• Streamlined Add / Edit Loan form to just Loan Name, Total Loan Amount, and optional Lender/Notes\n• Record payments or mark loans Paid Off cleanly on both Android and Web",
+  "version_code": 22,
+  "version_name": "1.3.4",
+  "apk_url": "https://raw.githubusercontent.com/Mathidevdevil/Expancetraker/main/release/spendwise-v1.3.4.apk",
+  "sha256": "e57f1dae9621c94610293d94938c27371392d89b44aa201a34fa36be97dff200",
+  "changelog": "• Security hardening: fail-closed Google sign-in verification on Web and Android\n• OTA update integrity: scoped GitHub OTA URL allowlist, SHA-256 verification, and APK signing certificate check\n• Spreadsheet safety: CSV/Excel formula-injection sanitization across Android and Web exports\n• Web security: switched Content-Security-Policy from Report-Only to enforced\n• Supabase migration: locked down migration backup tables with RLS and aligned simplified Loans constraints",
   "is_mandatory": false
 }

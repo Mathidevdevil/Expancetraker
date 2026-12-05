@@ -142,7 +142,7 @@ function SignUpForm() {
         return;
       }
 
-      login('mathi.dev@gmail.com', 'Mathi Dev');
+      login('demo@spendwise.app', 'Demo User');
       router.push('/');
     } catch (err: any) {
       setAuthError(err.message || 'Google sign-in error.');

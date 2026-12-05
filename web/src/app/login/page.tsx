@@ -41,34 +41,46 @@ function LoginForm() {
 
     const handleCredentialResponse = async (response: any) => {
       try {
-        if (response.credential) {
-          if (isConfigured) {
-            try {
-              await supabase.auth.signInWithIdToken({
-                provider: 'google',
-                token: response.credential,
-              });
-            } catch (_) {}
-          }
-          const base64Url = response.credential.split('.')[1];
-          const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
-          const jsonPayload = decodeURIComponent(
-            atob(base64)
-              .split('')
-              .map((c) => '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2))
-              .join('')
-          );
-          const decoded = JSON.parse(jsonPayload);
-          const googleEmail = decoded.email || 'mathi.dev@gmail.com';
-          const googleName = decoded.name || decoded.given_name || 'Google User';
-
-          login(googleEmail, googleName);
-          router.push('/');
+        if (!response?.credential) {
+          throw new Error('Google sign-in did not return a credential.');
         }
-      } catch (err) {
-        console.warn('Error parsing Google Credential', err);
-        login('mathi.dev@gmail.com', 'Mathi Dev');
+        if (isConfigured) {
+          const { data, error } = await supabase.auth.signInWithIdToken({
+            provider: 'google',
+            token: response.credential,
+          });
+          if (error || !data?.user) {
+            throw error || new Error('Google sign-in could not be verified with the server.');
+          }
+          const verifiedEmail = data.user.email || '';
+          const verifiedName =
+            data.user.user_metadata?.full_name ||
+            data.user.user_metadata?.name ||
+            verifiedEmail.split('@')[0] ||
+            'Spendwise User';
+          login(verifiedEmail, verifiedName);
+          router.push('/');
+          return;
+        }
+
+        // Offline / unconfigured local demo mode only
+        const base64Url = response.credential.split('.')[1];
+        const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
+        const jsonPayload = decodeURIComponent(
+          atob(base64)
+            .split('')
+            .map((c) => '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2))
+            .join('')
+        );
+        const decoded = JSON.parse(jsonPayload);
+        const googleEmail = decoded.email || 'user@spendwise.app';
+        const googleName = decoded.name || decoded.given_name || 'Spendwise User';
+        login(googleEmail, googleName);
         router.push('/');
+      } catch (err: any) {
+        console.warn('Error verifying Google Credential', err?.message || err);
+        setAuthError(err?.message || 'Google sign-in verification failed. Please try again.');
+        setIsLoading(false);
       }
     };
 
@@ -185,18 +197,16 @@ function LoginForm() {
       }
 
       if (typeof window !== 'undefined' && (window as any).google?.accounts?.id) {
-        try {
-          (window as any).google.accounts.id.prompt((notification: any) => {
-            if (notification.isNotDisplayed() || notification.isSkippedMoment()) {
-              login('mathi.dev@gmail.com', 'Mathi Dev');
-              router.push('/');
-            }
-          });
-          return;
-        } catch (_) {}
+        (window as any).google.accounts.id.prompt((notification: any) => {
+          if (notification.isNotDisplayed() || notification.isSkippedMoment()) {
+            setAuthError('Google sign-in prompt was dismissed or unavailable.');
+            setIsLoading(false);
+          }
+        });
+        return;
       }
 
-      login('mathi.dev@gmail.com', 'Mathi Dev');
+      login('demo@spendwise.app', 'Demo User');
       router.push('/');
     } catch (err: any) {
       setAuthError(err.message || 'Google sign-in error.');

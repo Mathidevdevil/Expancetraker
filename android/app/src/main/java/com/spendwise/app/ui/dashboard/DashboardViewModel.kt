@@ -316,7 +316,7 @@ class DashboardViewModel @Inject constructor(
     fun startUpdateDownload() {
         val update = _availableUpdate.value ?: return
         viewModelScope.launch {
-            updateManager.downloadAndInstallApk(update.apkUrl)
+            updateManager.downloadAndInstallApk(update.apkUrl, update.sha256)
         }
     }
 

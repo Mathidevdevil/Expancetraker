@@ -380,8 +380,18 @@ object ReportExportManager {
             .replace("'", "&apos;")
     }
 
+    internal fun sanitizeCsvCell(text: String): String {
+        if (text.isEmpty() || text == "-") return text
+        val first = text[0]
+        val isTrigger = first == '=' || first == '+' || first == '@' || first == '\t' || first == '\r' ||
+            (first == '-' && text.length > 1) ||
+            (first.isWhitespace() && text.trimStart().firstOrNull()?.let { it == '=' || it == '+' || it == '@' } == true)
+        return if (isTrigger) "'$text" else text
+    }
+
     private fun escapeCsv(text: String): String {
-        val escaped = text.replace("\"", "\"\"")
+        val sanitized = sanitizeCsvCell(text)
+        val escaped = sanitized.replace("\"", "\"\"")
         return if (escaped.contains(",") || escaped.contains("\"") || escaped.contains("\n") || escaped.contains("\r")) {
             "\"$escaped\""
         } else {

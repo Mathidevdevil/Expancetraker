@@ -310,12 +310,14 @@ class AuthViewModel @Inject constructor(
                                     idToken = googleIdTokenCredential.idToken
                                 }
                                 val authUser = client.auth.currentUserOrNull()
-                                if (authUser != null) {
-                                    repository.authUserId = authUser.id
-                                }
+                                    ?: throw IllegalStateException("Google session verification returned no user.")
+                                repository.authUserId = authUser.id
                                 repository.syncFromCloud()
-                            } catch (_: Exception) {
-                                // Supabase offline fallback
+                            } catch (e: Exception) {
+                                android.util.Log.w("AuthScreen", "Supabase Google IDToken exchange failed: ${e::class.java.simpleName}")
+                                errorMessage = "Could not verify Google sign-in with server. Please try again."
+                                isLoading = false
+                                return@launch
                             }
                         }
 
