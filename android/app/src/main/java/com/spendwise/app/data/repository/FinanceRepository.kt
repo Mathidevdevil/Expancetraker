@@ -245,6 +245,52 @@ class FinanceRepository @Inject constructor(
         loanDao.clearAllLoans()
     }
 
+    /**
+     * Permanently deletes all user-entered financial records (transactions, budgets,
+     * monthly plans, budget alert logs, trips, loans, loan payments, and custom categories)
+     * locally and from Supabase cloud while preserving login session, preferences,
+     * and default categories.
+     */
+    suspend fun clearAllEnteredData() {
+        clearAllUserData()
+        categoryDao.clearCustomCategories()
+        ensureDefaultCategoriesSeeded()
+
+        val userIds = getAllUserIdentifiers().filter { it != "demo-user" }
+        if (supabaseProvider.isConfigured && userIds.isNotEmpty()) {
+            withContext(Dispatchers.IO) {
+                val client = supabaseProvider.getClient()
+                listOf(
+                    "loan_payments",
+                    "loans",
+                    "budget_alert_logs",
+                    "monthly_budget_plans",
+                    "budgets",
+                    "transactions",
+                    "trips"
+                ).forEach { table ->
+                    runCatching {
+                        client.from(table).delete {
+                            filter { isIn("user_id", userIds) }
+                        }
+                    }.onFailure { e ->
+                        Log.w("FinanceRepository", "Failed clearing cloud $table: ${e::class.java.simpleName}")
+                    }
+                }
+                runCatching {
+                    client.from("categories").delete {
+                        filter {
+                            isIn("user_id", userIds)
+                            eq("is_default", false)
+                        }
+                    }
+                }.onFailure { e ->
+                    Log.w("FinanceRepository", "Failed clearing cloud custom categories: ${e::class.java.simpleName}")
+                }
+            }
+        }
+    }
+
     private val _themeId = MutableStateFlow(
         AppThemeId.fromWireKey(prefs.getString("ui_theme", AppThemeId.ROYAL_PLUM.wireKey))
     )

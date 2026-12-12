@@ -121,6 +121,8 @@ interface FinanceContextType {
   // Export
   exportToCSV: (transactionsToExport?: Transaction[], periodTitle?: string) => void;
   exportToExcel: (transactionsToExport?: Transaction[], periodTitle?: string) => void;
+  // Data management
+  clearAllData: () => Promise<void>;
 }
 
 const FinanceContext = createContext<FinanceContextType | undefined>(undefined);
@@ -1949,30 +1951,90 @@ ${transactionRows}
 
   // Simplified Loan Tracker does not auto-record EMI expenses on due dates.
 
+  const clearLocalFinanceCache = useCallback(() => {
+    try {
+      localStorage.removeItem(`${LOCAL_STORAGE_KEY_PREFIX}transactions`);
+      localStorage.removeItem(`${LOCAL_STORAGE_KEY_PREFIX}budgets`);
+      localStorage.removeItem(`${LOCAL_STORAGE_KEY_PREFIX}monthly_budget_plans`);
+      localStorage.removeItem(`${LOCAL_STORAGE_KEY_PREFIX}budget_alert_logs`);
+      localStorage.removeItem(`${LOCAL_STORAGE_KEY_PREFIX}trips`);
+      localStorage.removeItem(`${LOCAL_STORAGE_KEY_PREFIX}loans`);
+      localStorage.removeItem(`${LOCAL_STORAGE_KEY_PREFIX}loan_payments`);
+      localStorage.removeItem(`${LOCAL_STORAGE_KEY_PREFIX}categories`);
+    } catch (_) {}
+  }, []);
+
+  const clearAllData = useCallback(async () => {
+    setTransactions([]);
+    setBudgets([]);
+    setMonthlyBudgetPlans([]);
+    setBudgetAlertLogs([]);
+    setTrips([]);
+    setLoans([]);
+    setLoanPayments([]);
+    setCategories(DEFAULT_CATEGORIES);
+    clearLocalFinanceCache();
+
+    if (!isSupabaseLive) return;
+
+    const queryIds = Array.from(
+      new Set(
+        [user?.id, userProfile?.email, user?.email].filter(
+          (id): id is string => Boolean(id) && id !== 'demo-user' && id !== 'user@spendwise.app'
+        )
+      )
+    );
+    if (queryIds.length === 0) return;
+
+    const tables = [
+      'loan_payments',
+      'loans',
+      'budget_alert_logs',
+      'monthly_budget_plans',
+      'budgets',
+      'transactions',
+      'trips',
+    ] as const;
+
+    for (const table of tables) {
+      try {
+        await supabase.from(table).delete().in('user_id', queryIds);
+      } catch (err) {
+        console.warn(`Error clearing remote ${table}`, err);
+      }
+    }
+    try {
+      await supabase
+        .from('categories')
+        .delete()
+        .in('user_id', queryIds)
+        .eq('is_default', false);
+    } catch (err) {
+      console.warn('Error clearing remote custom categories', err);
+    }
+  }, [clearLocalFinanceCache, isSupabaseLive, supabase, user, userProfile]);
+
   const logout = useCallback(async () => {
     setIsLoggedIn(false);
     setUser(null);
     setUserProfile(DEFAULT_USER_PROFILE);
     setTransactions([]);
     setBudgets([]);
+    setMonthlyBudgetPlans([]);
+    setBudgetAlertLogs([]);
     setTrips([]);
     setLoans([]);
     setLoanPayments([]);
     setCategories(DEFAULT_CATEGORIES);
+    clearLocalFinanceCache();
     try {
       localStorage.removeItem('spendwise_is_logged_in');
       localStorage.removeItem('spendwise_user_profile');
-      localStorage.removeItem(`${LOCAL_STORAGE_KEY_PREFIX}transactions`);
-      localStorage.removeItem(`${LOCAL_STORAGE_KEY_PREFIX}budgets`);
-      localStorage.removeItem(`${LOCAL_STORAGE_KEY_PREFIX}trips`);
-      localStorage.removeItem(`${LOCAL_STORAGE_KEY_PREFIX}loans`);
-      localStorage.removeItem(`${LOCAL_STORAGE_KEY_PREFIX}loan_payments`);
-      localStorage.removeItem(`${LOCAL_STORAGE_KEY_PREFIX}categories`);
       if (isSupabaseConfigured()) {
         await supabase.auth.signOut();
       }
     } catch (_) {}
-  }, [supabase]);
+  }, [clearLocalFinanceCache, supabase]);
 
   const currency = CURRENCIES[currencyCode] || CURRENCIES.INR;
 
@@ -2031,6 +2093,7 @@ ${transactionRows}
         deleteLoanPayment,
         exportToCSV,
         exportToExcel,
+        clearAllData,
       }}
     >
       {children}

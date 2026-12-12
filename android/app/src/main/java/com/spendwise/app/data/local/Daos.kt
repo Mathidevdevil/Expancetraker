@@ -30,6 +30,9 @@ interface CategoryDao {
     @Query("DELETE FROM categories WHERE id = :id")
     suspend fun deletePermanently(id: String)
 
+    @Query("DELETE FROM categories WHERE isDefault = 0 AND id NOT LIKE 'cat-%'")
+    suspend fun clearCustomCategories()
+
     @Query("SELECT * FROM categories WHERE syncStatus IN ('PENDING_INSERT', 'PENDING_UPDATE')")
     suspend fun getPendingSyncCategories(): List<CategoryEntity>
 

@@ -8,6 +8,7 @@ import { useSpendwiseTheme } from '@/components/theme-provider';
 import { AppThemeMode, SPENDWISE_THEMES } from '@/lib/themes';
 import { createClient } from '@/lib/supabase/client';
 import { EditProfileModal } from '@/components/edit-profile-modal';
+import { Modal } from '@/components/ui/modal';
 import {
   Coins,
   Moon,
@@ -23,6 +24,8 @@ import {
   Landmark,
   ChevronRight,
   Palette,
+  Trash2,
+  AlertTriangle,
 } from 'lucide-react';
 
 export default function SettingsPage() {
@@ -35,12 +38,16 @@ export default function SettingsPage() {
     user,
     isSupabaseLive,
     isRealtimeConnected,
+    clearAllData,
   } = useFinance();
   const { themeId, mode, resolvedMode, setThemeId, setThemeMode } = useSpendwiseTheme();
   const supabase = createClient();
 
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [isEditProfileOpen, setIsEditProfileOpen] = useState(false);
+  const [isClearModalOpen, setIsClearModalOpen] = useState(false);
+  const [isClearingData, setIsClearingData] = useState(false);
+  const [clearStatusMessage, setClearStatusMessage] = useState<string | null>(null);
 
   const handleLogout = async () => {
     setIsLoggingOut(true);
@@ -345,6 +352,46 @@ export default function SettingsPage() {
         </div>
       </div>
 
+      {/* Clear All Data */}
+      <div className="p-7 rounded-3xl fintech-card space-y-4 border border-expense/30">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-3.5">
+            <div className="p-3 rounded-2xl bg-expense/15 text-expense">
+              <Trash2 className="w-5 h-5" />
+            </div>
+            <div>
+              <h2 className="text-base font-bold text-foreground">Clear All Data</h2>
+              <p className="text-xs text-muted-foreground">
+                Delete all entered transactions, budgets, trips, loans &amp; custom categories
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            data-testid="clear-all-data-button"
+            disabled={isClearingData}
+            onClick={() => {
+              setClearStatusMessage(null);
+              setIsClearModalOpen(true);
+            }}
+            className="px-4 py-2.5 rounded-2xl bg-expense/10 text-expense hover:bg-expense/20 text-xs font-bold flex items-center gap-2 transition-colors border border-expense/25 disabled:opacity-50"
+          >
+            <Trash2 className="w-3.5 h-3.5" />
+            <span>Clear All Data</span>
+          </button>
+        </div>
+
+        {clearStatusMessage && (
+          <p
+            data-testid="clear-all-data-status"
+            className="text-xs font-semibold text-income bg-income/10 border border-income/25 rounded-xl px-3.5 py-2"
+          >
+            {clearStatusMessage}
+          </p>
+        )}
+      </div>
+
       {/* User Session & Logout */}
       <div className="p-7 rounded-3xl fintech-card space-y-4">
         <div className="flex items-center justify-between">
@@ -385,6 +432,53 @@ export default function SettingsPage() {
         isOpen={isEditProfileOpen}
         onClose={() => setIsEditProfileOpen(false)}
       />
+
+      <Modal
+        isOpen={isClearModalOpen}
+        onClose={() => {
+          if (!isClearingData) setIsClearModalOpen(false);
+        }}
+        title="Clear All Data?"
+        maxWidth="max-w-md"
+      >
+        <div className="space-y-5">
+          <div className="flex items-start gap-3 p-4 rounded-2xl bg-expense/10 border border-expense/25">
+            <AlertTriangle className="w-5 h-5 text-expense shrink-0 mt-0.5" />
+            <p className="text-xs text-foreground leading-relaxed">
+              Do you want to delete all entered transactions, budgets, monthly plans, trips, loans, and custom categories? Your account, theme, and default categories will remain.
+            </p>
+          </div>
+
+          <div className="flex justify-end gap-2.5">
+            <button
+              type="button"
+              disabled={isClearingData}
+              onClick={() => setIsClearModalOpen(false)}
+              className="px-4 py-2.5 rounded-2xl bg-secondary hover:bg-secondary/80 text-foreground text-xs font-semibold"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              data-testid="confirm-clear-all-data"
+              disabled={isClearingData}
+              onClick={async () => {
+                setIsClearingData(true);
+                try {
+                  await clearAllData();
+                  setIsClearModalOpen(false);
+                  setClearStatusMessage('All entered data has been cleared.');
+                } finally {
+                  setIsClearingData(false);
+                }
+              }}
+              className="px-5 py-2.5 rounded-2xl bg-expense text-white text-xs font-bold hover:opacity-90 disabled:opacity-50"
+            >
+              {isClearingData ? 'Clearing...' : 'Delete All'}
+            </button>
+          </div>
+        </div>
+      </Modal>
     </div>
   );
 }

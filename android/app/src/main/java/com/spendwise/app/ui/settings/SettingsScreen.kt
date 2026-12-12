@@ -82,6 +82,8 @@ class SettingsViewModel @Inject constructor(
     val isCheckingUpdate = MutableStateFlow(false)
     val updateCheckStatusMessage = MutableStateFlow<String?>(null)
     val downloadState = updateManager.downloadState
+    val isClearingData = MutableStateFlow(false)
+    val clearDataStatusMessage = MutableStateFlow<String?>(null)
 
     val currencyOptions = listOf(
         CurrencyOption("INR", "₹", "Indian Rupee (Default)"),
@@ -141,6 +143,22 @@ class SettingsViewModel @Inject constructor(
         availableUpdate.value = null
         updateManager.resetState()
     }
+
+    fun clearAllData() {
+        if (isClearingData.value) return
+        viewModelScope.launch {
+            isClearingData.value = true
+            clearDataStatusMessage.value = null
+            try {
+                repository.clearAllEnteredData()
+                clearDataStatusMessage.value = "All entered data has been cleared."
+            } catch (e: Exception) {
+                clearDataStatusMessage.value = "Failed to clear data: ${e.message ?: "Unknown error"}"
+            } finally {
+                isClearingData.value = false
+            }
+        }
+    }
 }
 
 @Composable
@@ -160,10 +178,13 @@ fun SettingsScreen(
     val updateStatusMessage by viewModel.updateCheckStatusMessage.collectAsState()
     val availableUpdate by viewModel.availableUpdate.collectAsState()
     val downloadState by viewModel.downloadState.collectAsState()
+    val isClearingData by viewModel.isClearingData.collectAsState()
+    val clearDataStatusMessage by viewModel.clearDataStatusMessage.collectAsState()
     val allTransactions by viewModel.allTransactions.collectAsState()
     var isEditProfileDialogOpen by remember { mutableStateOf(false) }
     var isCurrencyDialogOpen by remember { mutableStateOf(false) }
     var isExportSheetOpen by remember { mutableStateOf(false) }
+    var showClearAllConfirmDialog by remember { mutableStateOf(false) }
     val haptic = LocalHapticFeedback.current
     val scrollState = rememberScrollState()
     val swColors = MaterialTheme.spendwiseColors
@@ -944,6 +965,82 @@ fun SettingsScreen(
             }
         }
 
+        Spacer(modifier = Modifier.height(14.dp))
+
+        // Clear All Data Card
+        Surface(
+            shape = RoundedCornerShape(22.dp),
+            color = MaterialTheme.colorScheme.surface,
+            border = androidx.compose.foundation.BorderStroke(1.dp, swColors.expense.copy(alpha = 0.35f)),
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(22.dp))
+                .clickable(enabled = !isClearingData) {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    showClearAllConfirmDialog = true
+                }
+        ) {
+            Column(modifier = Modifier.padding(18.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = swColors.expense.copy(alpha = 0.15f),
+                        modifier = Modifier.size(42.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                Icons.Default.DeleteForever,
+                                contentDescription = "Clear All Data",
+                                tint = swColors.expense,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Clear All Data",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = swColors.expense
+                        )
+                        Text(
+                            text = "Delete all entered transactions, budgets, trips & loans",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    if (isClearingData) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp),
+                            strokeWidth = 2.dp,
+                            color = swColors.expense
+                        )
+                    } else {
+                        Icon(
+                            Icons.Default.ChevronRight,
+                            contentDescription = null,
+                            tint = swColors.expense,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+
+                if (!clearDataStatusMessage.isNullOrBlank()) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = clearDataStatusMessage!!,
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = swColors.income
+                    )
+                }
+            }
+        }
+
         Spacer(modifier = Modifier.height(20.dp))
 
         // Sign Out Button
@@ -1065,6 +1162,61 @@ fun SettingsScreen(
             currencySymbol = viewModel.currencySymbol,
             isDark = isDark,
             onDismiss = { isExportSheetOpen = false }
+        )
+    }
+
+    if (showClearAllConfirmDialog) {
+        AlertDialog(
+            onDismissRequest = { showClearAllConfirmDialog = false },
+            shape = RoundedCornerShape(26.dp),
+            modifier = Modifier.border(
+                1.dp,
+                swColors.glassBorderBrush,
+                RoundedCornerShape(26.dp)
+            ),
+            containerColor = swColors.solidSurface,
+            tonalElevation = 8.dp,
+            icon = {
+                Icon(
+                    Icons.Default.Warning,
+                    contentDescription = null,
+                    tint = swColors.expense,
+                    modifier = Modifier.size(28.dp)
+                )
+            },
+            title = {
+                Text(
+                    "Clear All Data?",
+                    fontWeight = FontWeight.Bold,
+                    color = swColors.textPrimary
+                )
+            },
+            text = {
+                Text(
+                    "Do you want to delete all entered transactions, budgets, monthly plans, trips, loans, and custom categories? Your account, theme, and default categories will remain.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = swColors.textMuted
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showClearAllConfirmDialog = false
+                        viewModel.clearAllData()
+                    }
+                ) {
+                    Text(
+                        "Delete All",
+                        fontWeight = FontWeight.Bold,
+                        color = swColors.expense
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showClearAllConfirmDialog = false }) {
+                    Text("Cancel", color = swColors.textMuted)
+                }
+            }
         )
     }
 }
