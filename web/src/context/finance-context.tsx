@@ -297,16 +297,8 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
           });
           await fetchRemoteData(session.user.id);
         } else {
-          // If no active auth session, check stored user profile email
-          const stored = localStorage.getItem('spendwise_user_profile');
-          if (stored) {
-            try {
-              const p = JSON.parse(stored);
-              if (p?.email && p.email !== 'demo-user') {
-                await fetchRemoteData(p.email);
-              }
-            } catch (_) {}
-          }
+          // Do not issue unauthenticated cloud fetches when there is no active session
+          setUser(null);
           setIsLoading(false);
         }
       } catch (err) {

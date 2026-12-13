@@ -87,4 +87,10 @@ const nextConfigTxt = fs.readFileSync(path.resolve('web/next.config.mjs'), 'utf8
 assert.equal(/key:\s*'Content-Security-Policy'/.test(nextConfigTxt), true, 'Expected enforced Content-Security-Policy header');
 assert.equal(/Content-Security-Policy-Report-Only/.test(nextConfigTxt), false, 'CSP should not remain Report-Only');
 
+const settingsTxt = fs.readFileSync(path.resolve('web/src/app/settings/page.tsx'), 'utf8');
+assert.equal(/await logout\(\)/.test(settingsTxt), true, 'Settings handleLogout must call context logout() to clear session & cache');
+
+const financeCtxTxt = fs.readFileSync(path.resolve('web/src/context/finance-context.tsx'), 'utf8');
+assert.equal(/fetchRemoteData\(p\.email\)/.test(financeCtxTxt), false, 'Must not fetch remote data via stored email when Supabase session is absent');
+
 console.log('ALL WEB SECURITY REGRESSION TESTS PASSED!');

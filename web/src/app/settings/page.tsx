@@ -6,7 +6,6 @@ import { useFinance } from '@/context/finance-context';
 import { CURRENCIES, CurrencyCode } from '@/types/database';
 import { useSpendwiseTheme } from '@/components/theme-provider';
 import { AppThemeMode, SPENDWISE_THEMES } from '@/lib/themes';
-import { createClient } from '@/lib/supabase/client';
 import { EditProfileModal } from '@/components/edit-profile-modal';
 import { Modal } from '@/components/ui/modal';
 import {
@@ -39,9 +38,9 @@ export default function SettingsPage() {
     isSupabaseLive,
     isRealtimeConnected,
     clearAllData,
+    logout,
   } = useFinance();
   const { themeId, mode, resolvedMode, setThemeId, setThemeMode } = useSpendwiseTheme();
-  const supabase = createClient();
 
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [isEditProfileOpen, setIsEditProfileOpen] = useState(false);
@@ -52,9 +51,7 @@ export default function SettingsPage() {
   const handleLogout = async () => {
     setIsLoggingOut(true);
     try {
-      if (isSupabaseLive) {
-        await supabase.auth.signOut();
-      }
+      await logout();
       window.location.href = '/login';
     } finally {
       setIsLoggingOut(false);

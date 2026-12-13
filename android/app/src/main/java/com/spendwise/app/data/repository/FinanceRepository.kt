@@ -233,6 +233,11 @@ class FinanceRepository @Inject constructor(
     fun logout() {
         isLoggedIn = false
         authUserId = ""
+        if (supabaseProvider.isConfigured) {
+            CoroutineScope(Dispatchers.IO).launch {
+                runCatching { supabaseProvider.getClient().auth.signOut() }
+            }
+        }
     }
 
     suspend fun clearAllUserData() {
