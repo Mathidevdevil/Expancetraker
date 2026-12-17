@@ -205,16 +205,16 @@ class FinanceRepository @Inject constructor(
     fun getEffectiveUserId(): String {
         val storedId = authUserId
         if (storedId.isNotBlank()) return storedId
-        val storedEmail = prefs.getString("user_email", "") ?: ""
-        if (storedEmail.isNotBlank() && storedEmail != "user@spendwise.app") {
-            return storedEmail
-        }
         if (supabaseProvider.isConfigured) {
             val liveUid = runCatching { supabaseProvider.getClient().auth.currentUserOrNull()?.id }.getOrNull()
             if (!liveUid.isNullOrBlank()) {
                 authUserId = liveUid
                 return liveUid
             }
+        }
+        val storedEmail = prefs.getString("user_email", "") ?: ""
+        if (storedEmail.isNotBlank() && storedEmail != "user@spendwise.app") {
+            return storedEmail
         }
         return "user@spendwise.app"
     }

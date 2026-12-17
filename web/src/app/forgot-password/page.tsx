@@ -44,9 +44,12 @@ function ForgotPasswordForm() {
         text: `If an account exists for ${cleanEmail}, we have sent password reset instructions.`,
       });
     } catch (err: any) {
+      const raw = String(err?.message || '').toLowerCase();
       setStatusMessage({
         type: 'error',
-        text: err.message || 'Failed to send reset email. Please try again.',
+        text: raw.includes('rate limit')
+          ? 'Too many reset attempts. Please wait a minute and try again.'
+          : 'Unable to send reset email right now. Please check your connection and try again.',
       });
     } finally {
       setIsLoading(false);

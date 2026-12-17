@@ -359,12 +359,20 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
   const fetchRemoteData = useCallback(async (userId: string) => {
     setIsLoading(true);
     try {
-      const email = userProfile?.email;
       const authEmail = user?.email;
-      const ids = Array.from(new Set([userId, user?.id, email, authEmail].filter((id): id is string => Boolean(id) && id !== 'user@spendwise.app')));
-      const queryIds = ids.length > 0 ? ids : [userId];
+      const rawIds = Array.from(
+        new Set(
+          [userId, user?.id, authEmail].filter(
+            (id): id is string => Boolean(id) && id !== 'user@spendwise.app' && !/[,()"\\]/.test(id)
+          )
+        )
+      );
+      const queryIds = rawIds.length > 0 ? rawIds : [userId].filter((id) => !/[,()"\\]/.test(id));
 
-      const catFilter = ['user_id.is.null', ...queryIds.map((id) => `user_id.eq.${id}`)].join(',');
+      const catFilter = [
+        'user_id.is.null',
+        ...queryIds.map((id) => `user_id.eq."${id}"`),
+      ].join(',');
       const [catsRes, tripsRes, txsRes, budgetsRes, plansRes, alertLogsRes, loansRes, loanPaysRes] = await Promise.all([
         supabase.from('categories').select('*').or(catFilter).order('created_at', { ascending: true }),
         supabase.from('trips').select('*').in('user_id', queryIds).order('start_date', { ascending: false }),

@@ -152,7 +152,7 @@ class AuthViewModel @Inject constructor(
                             if (msg.contains("already registered", ignoreCase = true) || 
                                 msg.contains("User already registered", ignoreCase = true) ||
                                 msg.contains("already exists", ignoreCase = true)) {
-                                errorMessage = "An account with this email already exists. Please Sign In below."
+                                errorMessage = "Unable to create account with this email. Please sign in if you already have an account."
                                 authMode = AuthMode.SIGN_IN
                                 return@launch
                             } else {
@@ -224,7 +224,7 @@ class AuthViewModel @Inject constructor(
                     showEmailConfirmationHelp = true
                     errorMessage = "Email not confirmed! Please check your inbox ($cleanEmail) and tap the confirmation link, or disable 'Confirm email' in Supabase dashboard."
                 } else if (rawMsg.contains("already registered", ignoreCase = true) || rawMsg.contains("already exists", ignoreCase = true)) {
-                    errorMessage = "This email is already registered. Please Sign In."
+                    errorMessage = "Please sign in if you already have an account, or verify your email."
                     authMode = AuthMode.SIGN_IN
                 } else if (rawMsg.contains("rate limit", ignoreCase = true)) {
                     errorMessage = "Too many attempts. Please wait a minute and try again."
@@ -250,16 +250,18 @@ class AuthViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 if (supabaseProvider.isConfigured) {
-                    try {
-                        val client = supabaseProvider.getClient()
-                        client.auth.resetPasswordForEmail(cleanEmail)
-                    } catch (_: Exception) {
-                        // Demo fallback
-                    }
+                    val client = supabaseProvider.getClient()
+                    client.auth.resetPasswordForEmail(cleanEmail)
                 }
-                successMessage = "Password reset instructions sent to $cleanEmail"
+                successMessage = "If an account exists for $cleanEmail, password reset instructions have been sent."
             } catch (e: Exception) {
-                errorMessage = e.message ?: "Failed to send reset link."
+                android.util.Log.w("AuthScreen", "Password reset failed (${e::class.java.simpleName})")
+                val raw = e.message ?: ""
+                errorMessage = if (raw.contains("rate limit", ignoreCase = true)) {
+                    "Too many attempts. Please wait a minute and try again."
+                } else {
+                    "Unable to send reset email right now. Please check your connection and try again."
+                }
             } finally {
                 isLoading = false
             }

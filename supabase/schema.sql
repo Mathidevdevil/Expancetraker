@@ -307,6 +307,8 @@ values (
     '• Inline (+) New Category creation directly in Quick Add modal\n• Custom Date Picker & Edit Date with calendar selector\n• Activity Screen: Edit option for transactions (amount, category, date, notes, payment method)\n• Budgets Screen: Edit option for existing targets with quick increment chips\n• Crisp container borders & contrast optimization for Light and Dark modes',
     false
 )
+on conflict (version_code) do nothing;
+
 -- 13. Loans & EMI Tracking (Additive, Integer Paise + Owner RLS)
 create table if not exists public.loans (
     id text primary key default gen_random_uuid()::text,
