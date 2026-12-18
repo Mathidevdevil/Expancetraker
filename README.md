@@ -126,7 +126,7 @@
    adb install -r app/build/outputs/apk/debug/app-debug.apk
    ```
 
----
+--------
 
 ## 🌐 Hosting & Deployment
 
@@ -141,7 +141,7 @@
 
 ### Distribute Android App
 - **Direct Download**: Create a [GitHub Release](https://github.com/Mathidevdevil/Expancetraker/releases) and attach `app-debug.apk`.
-- **Google Play Store**: Generate a signed Android App Bundle using `gradlew bundleRelease` and upload to Google Play Console.
+- **Google Play Store**: Generate a signed Android App Bundle using `'gradlew bundleRelease'` and upload to Google Play Console.
 
 ---
 
